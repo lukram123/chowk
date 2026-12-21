@@ -21,7 +21,14 @@ Pieces, in build order:
 
 - Backend is Firebase: phone sign-in, Firestore, Cloud Functions, Hosting.
 - Functions region `asia-south1`.
-- Customers can browse without signing in. Mobile verification happens only at redemption.
+- Customers browse as guests (header chip "Guest"; a one-time welcome on the feed offers
+  "Create profile" or "Continue as guest"). A profile is a verified mobile number plus a name,
+  made at `/me`. Customers who signed in only to redeem are asked for their name there.
+- Signed-in customers keep a wish list of up to 50 offers (`MAX_WISHLIST`): hearts on offer
+  cards and a button on the offer page. A guest's heart goes to `/me?save=<deal id>` and the
+  offer is saved once they sign in. Rules in `functions/src/customer.ts`; the name is on
+  `users/<uid>`, the list in `users/<uid>/wishlist/<deal id>`, read only through `getMyProfile`.
+  Page state lives in `web/src/profile.ts`.
 - The WhatsApp opt-in checkbox is unticked by default.
 - Shops confirm a redemption by typing the customer's code and marking it used.
 - One site and one deploy for customers and shops; the shop app is a lazily loaded part of

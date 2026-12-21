@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, type DocumentData, type Query, type Transaction } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
+
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import {
@@ -13,6 +14,8 @@ import {
   type ShopDoc,
 } from './redeem';
 import * as shopRules from './shop';
+import * as customerRules from './customer';
+import { CustomerError, type CustomerStore, type WishDeal } from './customer';
 import {
   ShopError,
   type DashboardReader,
@@ -405,3 +408,94 @@ export const setDealPhoto = shopCall('setDealPhoto', async (uid, data) => ({
     now: Date.now(),
   }),
 }));
+
+// ---------- customer profile and wish list ----------
+
+/**
+ * The name sits on users/<uid> beside what redeemDeal keeps there; the wish list is the
+ * users/<uid>/wishlist subcollection, one document per offer, named by the deal id.
+ */
+const customerStore: CustomerStore = {
+  async getCustomer(uid) {
+    const snap = await db.doc(`users/${uid}`).get();
+    if (!snap.exists) return null;
+    const name = snap.get('name');
+    return { name: typeof name === 'string' ? name : null };
+  },
+  async setName(uid, name, now) {
+    await db.doc(`users/${uid}`).set({ name, profileUpdatedAt: now }, { merge: true });
+  },
+  async getWishlist(uid) {
+    const snap = await db.collection(`users/${uid}/wishlist`).get();
+    return snap.docs.map((d) => ({ dealId: d.id, addedAt: Number(d.get('addedAt') ?? 0) }));
+  },
+  async addWish(uid, entry) {
+    await db.doc(`users/${uid}/wishlist/${entry.dealId}`).set({ addedAt: entry.addedAt });
+  },
+  async removeWish(uid, dealId) {
+    await db.doc(`users/${uid}/wishlist/${dealId}`).delete();
+  },
+  async getDeals(ids) {
+    if (ids.length === 0) return [];
+    const snaps = await db.getAll(...ids.map((id) => db.doc(`deals/${id}`)));
+    return snaps.flatMap((snap): WishDeal[] => {
+      if (!snap.exists) return [];
+      const d = toDeal(snap.id, snap.data() ?? {});
+      return [
+        {
+          id: d.id,
+          shopCode: d.shopCode,
+          shopName: d.shopName,
+          headline: d.headline,
+          tag: d.tag,
+          photoUrl: d.photoUrl ?? null,
+          status: d.status,
+          startsAt: d.startsAt,
+          endsAt: d.endsAt,
+        },
+      ];
+    });
+  },
+};
+
+/** A function for a signed-in customer. Rule failures reach the page as failed-precondition with a reason. */
+function customerCall<T>(
+  name: string,
+  handler: (uid: string, data: Record<string, unknown>, phone: string) => Promise<T>,
+) {
+  return onCall({ region: REGION }, async (request) => {
+    const { uid, phone } = requirePhoneUser(request);
+    const data = (typeof request.data === 'object' && request.data !== null ? request.data : {}) as Record<
+      string,
+      unknown
+    >;
+    try {
+      return await handler(uid, data, phone);
+    } catch (err) {
+      if (err instanceof CustomerError) {
+        throw new HttpsError('failed-precondition', err.message, { reason: err.reason, field: err.field ?? null });
+      }
+      logger.error(`${name} failed`, { uid, err });
+      throw new HttpsError('internal', 'Something went wrong.');
+    }
+  });
+}
+
+export const getMyProfile = customerCall('getMyProfile', async (uid, _data, phone) => ({
+  ...(await customerRules.getMyProfile(customerStore, { uid, now: Date.now() })),
+  mobile: phone,
+}));
+
+export const saveProfile = customerCall('saveProfile', async (uid, data) => ({
+  name: await customerRules.saveProfile(customerStore, { uid, name: data.name, now: Date.now() }),
+}));
+
+export const addToWishlist = customerCall('addToWishlist', async (uid, data) => {
+  await customerRules.addToWishlist(customerStore, { uid, dealId: data.dealId, now: Date.now() });
+  return { ok: true };
+});
+
+export const removeFromWishlist = customerCall('removeFromWishlist', async (uid, data) => {
+  await customerRules.removeFromWishlist(customerStore, { uid, dealId: data.dealId });
+  return { ok: true };
+});

@@ -6,6 +6,7 @@ import { parsePincode } from './feed';
 import { mountFeedPage } from './feedPage';
 import { normalizeShopCode } from './format';
 import { mountHomePage } from './homePage';
+import { mountMePage } from './mePage';
 import { mountRedeemPage } from './redeemPage';
 import { h, messageView } from './ui';
 
@@ -64,7 +65,9 @@ async function start(root: HTMLElement): Promise<void> {
   // With a launch pincode configured, the front page is that pincode's feed.
   const feedPincode = feedMatch ? feedMatch[1] : path === '/' ? parsePincode(config.defaultPincode ?? '') : null;
 
-  if (shopMatch) {
+  if (/^\/me\/?$/.test(path)) {
+    mountMePage(page, backend);
+  } else if (shopMatch) {
     const offer = new URLSearchParams(window.location.search).get('offer');
     mountRedeemPage(page, normalizeShopCode(safeDecode(shopMatch[1])), backend, offer);
   } else if (feedPincode) {

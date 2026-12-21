@@ -4,10 +4,15 @@ import type { Backend, FeedItem } from './backend/types';
 import { config } from './config';
 import { endsLabel, feedCategories, filterFeed, sortFeed } from './feed';
 import { offerCard, offerHref } from './offerCard';
+import { guestWelcome, profileChip, wishButton, withHeart } from './profile';
 import { photoSrc } from './shopLinks';
 import { h, lockup } from './ui';
 
-function card(item: FeedItem, now: number): HTMLElement {
+function card(backend: Backend, item: FeedItem, now: number): HTMLElement {
+  return withHeart(offerCardFor(item, now), wishButton(backend, item.dealId, item.headline));
+}
+
+function offerCardFor(item: FeedItem, now: number): HTMLElement {
   return offerCard({
     href: offerHref(item.shopCode, item.dealId),
     tag: item.tag,
@@ -44,7 +49,7 @@ export function mountFeedPage(root: HTMLElement, pincode: string, backend: Backe
   function draw(): void {
     const now = Date.now();
     const shown = filterFeed(items, category, search.value);
-    grid.replaceChildren(...shown.map((item) => card(item, now)));
+    grid.replaceChildren(...shown.map((item) => card(backend, item, now)));
     if (items.length === 0) {
       status.textContent = `No offers in ${pincode} right now. Check back soon.`;
     } else if (shown.length === 0) {
@@ -103,7 +108,12 @@ export function mountFeedPage(root: HTMLElement, pincode: string, backend: Backe
     h(
       'div',
       { class: 'screen' },
-      h('header', { class: 'topbar' }, lockup(), h('a', { class: 'topbar-note', href: '/pincode' }, pincode)),
+      h(
+        'header',
+        { class: 'topbar' },
+        lockup(),
+        h('div', { class: 'topbar-end' }, h('a', { class: 'topbar-note', href: '/pincode' }, pincode), profileChip(backend)),
+      ),
       h(
         'main',
         { class: 'content feed' },
@@ -113,6 +123,7 @@ export function mountFeedPage(root: HTMLElement, pincode: string, backend: Backe
           h('h1', {}, `Offers in ${pincode}`),
           h('p', { class: 'lead' }, 'Pick an offer, walk in, and scan the Chowk QR at the counter to redeem.'),
         ),
+        guestWelcome(backend),
         tools,
         status,
         retry,

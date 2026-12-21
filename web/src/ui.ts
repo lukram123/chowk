@@ -34,6 +34,8 @@ const ICONS = {
   check: '<path d="m5 12 5 5 9-10"/>',
   home: '<path d="M4 11 12 4l8 7v9H4z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   directions: '<path d="M12 3 21 12l-9 9-9-9z"/><path d="M9.5 13.5V11h5M12.5 8.5l2 2.5-2 2.5"/>',

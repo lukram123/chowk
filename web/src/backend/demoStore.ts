@@ -41,11 +41,18 @@ export interface DemoRedemption {
   billAmount: number | null;
 }
 
+export interface DemoCustomer {
+  name: string | null;
+  wishlist: Array<{ dealId: string; addedAt: number }>;
+}
+
 export interface DemoState {
   uid: string | null;
   shops: DemoShop[];
   deals: DemoDeal[];
   redemptions: DemoRedemption[];
+  /** By uid. Missing in browser copies saved before profiles existed. */
+  customers?: Record<string, DemoCustomer>;
 }
 
 // Bumped when the sample data changes shape, so old browser copies are not reused.

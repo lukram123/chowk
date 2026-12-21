@@ -22,6 +22,8 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Holds the customer's name and opt-ins. Their wish list (users/{uid}/wishlist) has no rule,
+    // so clients cannot read it; the page gets it from the getMyProfile function.
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;

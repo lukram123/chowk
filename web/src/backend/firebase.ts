@@ -14,8 +14,11 @@ import {
 import { config, type FirebaseConfig } from '../config';
 import { callFailure, firebaseHandle } from './firebaseApp';
 import {
+  ProfileFailed,
   RedeemFailed,
   type Backend,
+  type MyProfile,
+  type ProfileFailure,
   type Deal,
   type FeedItem,
   type RedeemFailure,
@@ -24,6 +27,14 @@ import {
 } from './types';
 
 const KNOWN_FAILURES: readonly string[] = ['shop-not-found', 'no-live-deal', 'deal-ended', 'sold-out', 'already-used'];
+const PROFILE_FAILURES: readonly string[] = ['invalid-input', 'deal-not-found', 'deal-ended', 'wishlist-full'];
+
+function profileFailure(err: unknown): ProfileFailed {
+  const failure = callFailure(err);
+  if (failure.unauthenticated) return new ProfileFailed('not-signed-in');
+  const known = failure.reason !== null && PROFILE_FAILURES.includes(failure.reason);
+  return new ProfileFailed(known ? (failure.reason as ProfileFailure) : 'unknown', failure.field);
+}
 
 export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsRegion: string): Backend {
   const firebase = firebaseHandle(firebaseConfig, functionsRegion);
@@ -112,6 +123,46 @@ export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsR
         if (failure.unauthenticated) throw new RedeemFailed('not-signed-in');
         const known = failure.reason !== null && KNOWN_FAILURES.includes(failure.reason);
         throw new RedeemFailed(known ? (failure.reason as RedeemFailure) : 'unknown');
+      }
+    },
+
+    async getMyProfile() {
+      if (!(await firebase.isSignedIn())) return null;
+      try {
+        const result = await firebase.call<Record<string, never>, MyProfile & { mobile: string }>('getMyProfile', {});
+        return {
+          name: typeof result.name === 'string' ? result.name : null,
+          mobile: String(result.mobile ?? '').replace(/^\+91/, ''),
+          wishlist: Array.isArray(result.wishlist) ? result.wishlist : [],
+        };
+      } catch (err) {
+        const failed = profileFailure(err);
+        if (failed.reason === 'not-signed-in') return null;
+        throw failed;
+      }
+    },
+
+    async saveProfile(name) {
+      try {
+        return (await firebase.call<{ name: string }, { name: string }>('saveProfile', { name })).name;
+      } catch (err) {
+        throw profileFailure(err);
+      }
+    },
+
+    async addToWishlist(dealId) {
+      try {
+        await firebase.call('addToWishlist', { dealId });
+      } catch (err) {
+        throw profileFailure(err);
+      }
+    },
+
+    async removeFromWishlist(dealId) {
+      try {
+        await firebase.call('removeFromWishlist', { dealId });
+      } catch (err) {
+        throw profileFailure(err);
       }
     },
   };

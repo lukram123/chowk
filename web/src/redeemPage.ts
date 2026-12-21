@@ -16,6 +16,7 @@ import { endsLabel } from './feed';
 import { formatCode, formatCountdown, formatDay } from './format';
 import { offerCard, offerHref } from './offerCard';
 import { otpForm } from './otpForm';
+import { profileChip, wishButton, withHeart } from './profile';
 import { mapsHref, photoSrc } from './shopLinks';
 import { h, icon, loadingView, lockup, messageView, setBusy } from './ui';
 
@@ -69,7 +70,7 @@ export function mountRedeemPage(
     const chosen = chosenDealId ? deals.find((d) => d.id === chosenDealId) : undefined;
     if (chosen) showDeal(shop, chosen);
     else if (deals.length === 1) showDeal(shop, deals[0]);
-    else show({ el: listView(shop, deals) });
+    else show({ el: listView(shop, deals, backend) });
   }
 
   let offerCount = 0;
@@ -86,7 +87,7 @@ export function mountRedeemPage(
         }
         if (signedIn) await unlock(shop, deal, null);
         else showVerify(shop, deal);
-      }),
+      }, backend),
     });
   }
 
@@ -113,12 +114,17 @@ export function mountRedeemPage(
   void load();
 }
 
-function topbar(shop: Shop): HTMLElement {
+function topbar(shop: Shop, backend: Backend): HTMLElement {
   return h(
     'header',
     { class: 'topbar' },
     lockup(),
-    shop.pincode ? h('a', { class: 'topbar-note', href: `/p/${shop.pincode}`, 'aria-label': `All offers in ${shop.pincode}` }, shop.pincode) : null,
+    h(
+      'div',
+      { class: 'topbar-end' },
+      shop.pincode ? h('a', { class: 'topbar-note', href: `/p/${shop.pincode}`, 'aria-label': `All offers in ${shop.pincode}` }, shop.pincode) : null,
+      profileChip(backend),
+    ),
   );
 }
 
@@ -161,13 +167,13 @@ function shopPhoto(shop: Shop, className: string): HTMLElement | null {
   return src ? h('img', { class: className, src, alt: `${shop.name} shop front`, decoding: 'async' }) : null;
 }
 
-function listView(shop: Shop, deals: Deal[]): HTMLElement {
+function listView(shop: Shop, deals: Deal[], backend: Backend): HTMLElement {
   document.title = `Offers at ${shop.name} · Chowk`;
   const now = Date.now();
   return h(
     'div',
     { class: 'screen' },
-    topbar(shop),
+    topbar(shop, backend),
     h(
       'main',
       { class: 'content' },
@@ -184,15 +190,18 @@ function listView(shop: Shop, deals: Deal[]): HTMLElement {
         'div',
         { class: 'offer-grid' },
         ...deals.map((deal) =>
-          offerCard({
-            href: offerHref(shop.code, deal.id),
-            tag: deal.tag,
-            bandNote: '',
-            eyebrow: '',
-            headline: deal.headline,
-            meta: endsLabel(deal.endsAt, now),
-            photo: photoSrc(deal.photoUrl),
-          }),
+          withHeart(
+            offerCard({
+              href: offerHref(shop.code, deal.id),
+              tag: deal.tag,
+              bandNote: '',
+              eyebrow: '',
+              headline: deal.headline,
+              meta: endsLabel(deal.endsAt, now),
+              photo: photoSrc(deal.photoUrl),
+            }),
+            wishButton(backend, deal.id, deal.headline),
+          ),
         ),
       ),
     ),
@@ -204,6 +213,7 @@ function dealView(
   deal: Deal,
   offerCount: number,
   onRedeem: (button: HTMLButtonElement) => void,
+  backend: Backend,
 ): HTMLElement {
   document.title = `${deal.headline} at ${shop.name} · Chowk`;
   const redeemButton = h('button', { class: 'button primary', type: 'button' }, 'Redeem now');
@@ -225,7 +235,7 @@ function dealView(
   return h(
     'div',
     { class: 'screen' },
-    topbar(shop),
+    topbar(shop, backend),
     h(
       'div',
       // The offer's own photo if it has one, else the shop's.
@@ -251,6 +261,7 @@ function dealView(
         { class: 'actions' },
         redeemButton,
         h('p', { class: 'hint' }, 'First time here? You verify your mobile number once.'),
+        wishButton(backend, deal.id, deal.headline, 'full'),
         offerCount > 1
           ? h('a', { class: 'button secondary', href: `/s/${encodeURIComponent(shop.code)}` }, `See all ${offerCount} offers here`)
           : null,

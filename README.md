@@ -144,6 +144,10 @@ The shop app never touches Firestore directly; each action is a function call.
 | `checkCode`        | Says whether a customer's code is valid at this shop, expired, or already used.     |
 | `markCodeUsed`     | Marks the code used, with an optional bill amount, and updates the offer's totals.  |
 | `setShopPhoto`     | Saves the shop photo (JPEG, PNG or WebP, up to 1.5 MB) to Storage, or removes it.   |
+| `getMyProfile`     | The signed-in customer's name, mobile number and wish list (with each offer's state).|
+| `saveProfile`      | Sets the customer's name (2 to 40 characters).                                     |
+| `addToWishlist`    | Saves a running or upcoming offer to the wish list (up to 50).                     |
+| `removeFromWishlist` | Takes an offer off the wish list.                                                |
 | `setDealPhoto`     | Saves, replaces or removes one offer's photo. Ended offers cannot be changed.       |
 | `setShopMapsUrl`   | Saves or clears the shop's Google Maps link. Only Google Maps addresses are kept.  |
 

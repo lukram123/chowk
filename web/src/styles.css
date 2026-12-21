@@ -864,6 +864,150 @@ h1.smaller {
   font-size: 15px;
 }
 
+/* Profile, guest and wish list */
+
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  max-width: 160px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-wrap > .offer-card {
+  flex: 1;
+}
+
+.wish-heart {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--brand);
+  box-shadow: 0 1px 4px rgba(11, 27, 51, 0.25);
+  cursor: pointer;
+}
+
+.wish-heart[aria-pressed='true'] svg,
+.wish-full[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+.wish-heart[aria-pressed='true'] {
+  color: #c62f4b;
+}
+
+.wish-heart:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Keep the band's note clear of the heart. */
+.card-wrap .offer-band {
+  padding-right: 64px;
+}
+
+.wish-full {
+  gap: 8px;
+}
+
+.wish-full[aria-pressed='true'] {
+  color: #c62f4b;
+  border-color: #f0c2cb;
+}
+
+.offer-card.faded {
+  opacity: 0.6;
+}
+
+.guest-welcome {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+
+.empty-wish {
+  align-items: center;
+  text-align: center;
+  color: var(--muted);
+}
+
+.empty-wish svg {
+  color: var(--brand);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notice {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 20;
+  max-width: min(420px, calc(100vw - 32px));
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 600;
+  transform: translate(-50%, 12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
+}
+
 /* Shop photo and location */
 
 .hero.with-photo {
