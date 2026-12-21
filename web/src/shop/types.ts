@@ -21,6 +21,8 @@ export type DealStatus = 'live' | 'paused' | 'ended';
 
 export interface ShopDealDetail {
   id: string;
+  /** Optional photo of the offer. */
+  photoUrl?: string | null;
   headline: string;
   tag: string;
   terms: string[];
@@ -127,12 +129,15 @@ export interface ShopBackend extends AuthBackend {
   /** Throws 'no-shop' when the signed-in person has not listed a shop yet. */
   getDashboard(): Promise<Dashboard>;
   registerShop(input: ShopInput): Promise<void>;
-  createDeal(input: DealInput): Promise<void>;
+  /** Publishes an offer and returns its id. */
+  createDeal(input: DealInput): Promise<string>;
   updateDeal(dealId: string, patch: DealPatch): Promise<void>;
   checkCode(code: string): Promise<CodeCheck>;
   markCodeUsed(code: string, billAmount: number | null): Promise<void>;
   /** Sets or clears (null) the shop photo: a JPEG as base64, already shrunk by photo.ts. Returns its address. */
   setShopPhoto(jpegBase64: string | null): Promise<string | null>;
+  /** Sets or clears (null) an offer's photo, a JPEG as base64 shrunk by photo.ts. Returns its address. */
+  setDealPhoto(dealId: string, jpegBase64: string | null): Promise<string | null>;
   /** Sets the Google Maps link from what the owner pasted; empty text clears it. Returns the saved link. */
   setShopMapsUrl(pasted: string): Promise<string | null>;
 }

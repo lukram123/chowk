@@ -6,8 +6,11 @@ import {
   decodePhoto,
   parseMapsUrl,
   photoType,
+  setDealPhoto,
   setShopMapsUrl,
   setShopPhoto,
+  type DealPhotoStore,
+  type DealRecord,
   type PhotoStore,
   type ProfileStore,
   type ShopRecord,
@@ -175,5 +178,72 @@ describe('setShopPhoto', () => {
       throw new Error('storage down');
     };
     assert.ok(await setShopPhoto(s.store, s.photos, { uid: 'owner1', image: base64(JPEG), now: NOW }));
+  });
+});
+
+describe('setDealPhoto', () => {
+  const deal = (over: Partial<DealRecord> = {}): DealRecord => ({
+    id: 'deal1',
+    shopCode: 'MS2041',
+    shopName: 'Meera Salon',
+    shopCategory: 'Salon',
+    pincode: '560102',
+    headline: 'Flat 30% off',
+    tag: '30% off',
+    terms: [],
+    status: 'live',
+    startsAt: NOW,
+    endsAt: NOW + 86_400_000,
+    oneUsePerCustomer: true,
+    maxRedemptions: null,
+    unlockedCount: 0,
+    usedCount: 0,
+    firstVisitCount: 0,
+    billTotal: 0,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...over,
+  });
+
+  function dealStores(d: DealRecord | null) {
+    const s = makeStores(meera);
+    const patches: unknown[] = [];
+    const store: DealPhotoStore = {
+      getShopByOwner: s.store.getShopByOwner,
+      async getDeal(id) {
+        return d && d.id === id ? d : null;
+      },
+      async patchDealPhoto(id, patch) {
+        assert.equal(id, 'deal1');
+        patches.push(patch);
+      },
+    };
+    return { store, photos: s.photos, saved: s.saved, removed: s.removed, patches };
+  }
+
+  it('saves the photo under the offer and replaces the old one', async () => {
+    const s = dealStores(deal({ photoPath: 'shops/MS2041/deals/deal1/photo-1.jpg' }));
+    const url = await setDealPhoto(s.store, s.photos, { uid: 'owner1', dealId: 'deal1', image: base64(JPEG), now: NOW });
+    assert.equal(url, `https://photos.example/shops/MS2041/deals/deal1/photo-${NOW}.jpg`);
+    assert.deepEqual(s.patches, [{ photoUrl: url, photoPath: `shops/MS2041/deals/deal1/photo-${NOW}.jpg` }]);
+    assert.deepEqual(s.removed, ['shops/MS2041/deals/deal1/photo-1.jpg']);
+  });
+
+  it('removes the photo when given null', async () => {
+    const s = dealStores(deal({ photoPath: 'shops/MS2041/deals/deal1/photo-1.jpg' }));
+    assert.equal(await setDealPhoto(s.store, s.photos, { uid: 'owner1', dealId: 'deal1', image: null, now: NOW }), null);
+    assert.deepEqual(s.patches, [{ photoUrl: null, photoPath: null }]);
+  });
+
+  it("refuses other shops' offers, ended offers and bad ids", async () => {
+    const other = dealStores(deal({ shopCode: 'AB1007' }));
+    await assert.rejects(setDealPhoto(other.store, other.photos, { uid: 'owner1', dealId: 'deal1', image: null, now: NOW }), { reason: 'deal-not-found' });
+    const ended = dealStores(deal({ status: 'ended' }));
+    await assert.rejects(setDealPhoto(ended.store, ended.photos, { uid: 'owner1', dealId: 'deal1', image: base64(JPEG), now: NOW }), { reason: 'deal-ended' });
+    assert.deepEqual(ended.saved, []);
+    for (const dealId of ['', 'a/b', 42]) {
+      const s = dealStores(deal());
+      await assert.rejects(setDealPhoto(s.store, s.photos, { uid: 'owner1', dealId, image: null, now: NOW }), { reason: 'deal-not-found' });
+    }
   });
 });

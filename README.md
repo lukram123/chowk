@@ -144,6 +144,7 @@ The shop app never touches Firestore directly; each action is a function call.
 | `checkCode`        | Says whether a customer's code is valid at this shop, expired, or already used.     |
 | `markCodeUsed`     | Marks the code used, with an optional bill amount, and updates the offer's totals.  |
 | `setShopPhoto`     | Saves the shop photo (JPEG, PNG or WebP, up to 1.5 MB) to Storage, or removes it.   |
+| `setDealPhoto`     | Saves, replaces or removes one offer's photo. Ended offers cannot be changed.       |
 | `setShopMapsUrl`   | Saves or clears the shop's Google Maps link. Only Google Maps addresses are kept.  |
 
 The rules behind these are plain functions in `functions/src/redeem.ts` and

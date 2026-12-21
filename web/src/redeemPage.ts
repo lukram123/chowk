@@ -191,6 +191,7 @@ function listView(shop: Shop, deals: Deal[]): HTMLElement {
             eyebrow: '',
             headline: deal.headline,
             meta: endsLabel(deal.endsAt, now),
+            photo: photoSrc(deal.photoUrl),
           }),
         ),
       ),
@@ -227,8 +228,11 @@ function dealView(
     topbar(shop),
     h(
       'div',
-      { class: photoSrc(shop.photoUrl) ? 'hero with-photo' : 'hero' },
-      shopPhoto(shop, 'hero-photo'),
+      // The offer's own photo if it has one, else the shop's.
+      { class: photoSrc(deal.photoUrl) || photoSrc(shop.photoUrl) ? 'hero with-photo' : 'hero' },
+      photoSrc(deal.photoUrl)
+        ? h('img', { class: 'hero-photo', src: photoSrc(deal.photoUrl) ?? '', alt: deal.headline, decoding: 'async' })
+        : shopPhoto(shop, 'hero-photo'),
       deal.tag ? h('span', { class: 'pill' }, deal.tag) : null,
     ),
     h(

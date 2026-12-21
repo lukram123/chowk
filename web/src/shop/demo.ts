@@ -133,6 +133,7 @@ export function createDemoShopBackend(): ShopBackend {
 
     async createDeal(input) {
       await pause(300);
+      const id = `demo-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
       updateDemo((state) => {
         const shop = owner(state);
         const now = Date.now();
@@ -143,7 +144,7 @@ export function createDemoShopBackend(): ShopBackend {
         const open = state.deals.filter((d) => d.shopCode === shop.code && d.status !== 'ended' && d.endsAt >= now);
         if (open.length >= MAX_OPEN_OFFERS) throw new ShopFailed('too-many-offers');
         state.deals.push({
-          id: `demo-${now}-${Math.floor(Math.random() * 1e6)}`,
+          id,
           shopCode: shop.code,
           ...input,
           headline: input.headline.trim(),
@@ -156,6 +157,7 @@ export function createDemoShopBackend(): ShopBackend {
           createdAt: now,
         });
       });
+      return id;
     },
 
     async updateDeal(dealId, patch) {
@@ -215,6 +217,22 @@ export function createDemoShopBackend(): ShopBackend {
       const photoUrl = jpegBase64 === null ? null : `data:image/jpeg;base64,${jpegBase64}`;
       updateDemo((state) => {
         owner(state).photoUrl = photoUrl;
+      });
+      return photoUrl;
+    },
+
+    async setDealPhoto(dealId, jpegBase64) {
+      await pause(400);
+      if (jpegBase64 !== null && (!/^\/9j\/[A-Za-z0-9+/=]+$/.test(jpegBase64) || jpegBase64.length > 2_000_000)) {
+        throw new ShopFailed('invalid-input', 'photo');
+      }
+      const photoUrl = jpegBase64 === null ? null : `data:image/jpeg;base64,${jpegBase64}`;
+      updateDemo((state) => {
+        const shop = owner(state);
+        const deal = state.deals.find((d) => d.id === dealId && d.shopCode === shop.code);
+        if (!deal) throw new ShopFailed('deal-not-found');
+        if (deal.status === 'ended') throw new ShopFailed('deal-ended');
+        deal.photoUrl = photoUrl;
       });
       return photoUrl;
     },

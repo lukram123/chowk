@@ -16,6 +16,7 @@ import * as shopRules from './shop';
 import {
   ShopError,
   type DashboardReader,
+  type DealPhotoStore,
   type DealRecord,
   type PhotoStore,
   type ProfileStore,
@@ -200,6 +201,8 @@ function toDeal(id: string, d: Data): DealRecord {
     usedCount: Number(d.usedCount ?? 0),
     firstVisitCount: Number(d.firstVisitCount ?? 0),
     billTotal: Number(d.billTotal ?? 0),
+    photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
+    photoPath: typeof d.photoPath === 'string' ? d.photoPath : null,
     createdAt: Number(d.createdAt ?? 0),
     updatedAt: Number(d.updatedAt ?? 0),
   };
@@ -381,4 +384,24 @@ export const setShopMapsUrl = shopCall('setShopMapsUrl', async (uid, data) => ({
 
 export const setShopPhoto = shopCall('setShopPhoto', async (uid, data) => ({
   photoUrl: await shopRules.setShopPhoto(profileStore, photoStore, { uid, image: data.image ?? null, now: Date.now() }),
+}));
+
+const dealPhotoStore: DealPhotoStore = {
+  getShopByOwner: (uid) => shopStore().getShopByOwner(uid),
+  async getDeal(id) {
+    const snap = await db.doc(`deals/${id}`).get();
+    return snap.exists ? toDeal(snap.id, snap.data() ?? {}) : null;
+  },
+  async patchDealPhoto(id, patch) {
+    await db.doc(`deals/${id}`).update({ ...patch, updatedAt: Date.now() });
+  },
+};
+
+export const setDealPhoto = shopCall('setDealPhoto', async (uid, data) => ({
+  photoUrl: await shopRules.setDealPhoto(dealPhotoStore, photoStore, {
+    uid,
+    dealId: data.dealId,
+    image: data.image ?? null,
+    now: Date.now(),
+  }),
 }));

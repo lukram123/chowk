@@ -38,6 +38,10 @@ Pieces, in build order:
   (`parseMapsUrl` in `functions/src/shop.ts`, `parseMapsLink` in `web/src/shopLinks.ts`: keep
   them in step). The shop's page shows the photo and a Directions link; check both with
   `photoSrc` and `mapsHref` before putting them in the page. They are not copied onto deals.
+- Each offer can also have an optional photo, picked in the offer form and uploaded after the
+  offer is saved through `setDealPhoto` (stored on the deal as `photoUrl`/`photoPath`, under
+  `shops/<code>/deals/<id>/` in Storage). It shows on offer cards and at the top of the offer
+  page, where it takes the place of the shop photo.
 - The Flutter app waits until the web version is live and shops are renewing offers.
 
 ## Design

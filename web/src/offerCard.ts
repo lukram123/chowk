@@ -12,6 +12,8 @@ export interface OfferCardContent {
   headline: string;
   /** e.g. "Ends tomorrow". */
   meta: string;
+  /** Optional offer photo, already checked with photoSrc. Replaces the plain band. */
+  photo?: string | null;
 }
 
 export function offerCard(content: OfferCardContent): HTMLElement {
@@ -20,7 +22,8 @@ export function offerCard(content: OfferCardContent): HTMLElement {
     { class: 'offer-card', href: content.href },
     h(
       'div',
-      { class: 'offer-band' },
+      { class: content.photo ? 'offer-band with-photo' : 'offer-band' },
+      content.photo ? h('img', { class: 'offer-photo', src: content.photo, alt: '', loading: 'lazy', decoding: 'async' }) : null,
       content.tag ? h('span', { class: 'pill small' }, content.tag) : h('span', {}),
       content.bandNote ? h('span', { class: 'offer-category' }, content.bandNote) : null,
     ),

@@ -24,6 +24,7 @@ export interface DemoDeal {
   firstVisitCount: number;
   billTotal: number;
   createdAt: number;
+  photoUrl?: string | null;
 }
 
 export interface DemoRedemption {

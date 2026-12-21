@@ -72,6 +72,9 @@ export interface DealRecord {
   usedCount: number;
   /** Of those, customers with no earlier used offer at this shop. */
   firstVisitCount: number;
+  /** Optional photo of the offer, and its path in Cloud Storage. Set by setDealPhoto. */
+  photoUrl?: string | null;
+  photoPath?: string | null;
   /** Sum of the bill amounts the shop entered, in rupees. */
   billTotal: number;
   createdAt: number;
@@ -538,20 +541,62 @@ export async function setShopPhoto(
 ): Promise<string | null> {
   const photo = args.image === null ? null : decodePhoto(args.image);
   const shop = await requireShop(store, args.uid);
+  return replacePhoto(photos, photo, `shops/${shop.code}/photo-${args.now}`, shop.photoPath, (patch) =>
+    store.patchShop(shop.code, patch),
+  );
+}
+
+/** Saves the new photo (if any), points the record at it, then deletes the old file. */
+async function replacePhoto(
+  photos: PhotoStore,
+  photo: { bytes: Uint8Array; type: PhotoType } | null,
+  pathWithoutExt: string,
+  oldPath: string | null | undefined,
+  point: (patch: { photoUrl: string | null; photoPath: string | null }) => Promise<void>,
+): Promise<string | null> {
   let photoUrl: string | null = null;
   let photoPath: string | null = null;
   if (photo) {
     const ext = photo.type === 'image/jpeg' ? 'jpg' : photo.type.slice('image/'.length);
-    photoPath = `shops/${shop.code}/photo-${args.now}.${ext}`;
+    photoPath = `${pathWithoutExt}.${ext}`;
     photoUrl = await photos.save(photoPath, photo.bytes, photo.type);
   }
-  await store.patchShop(shop.code, { photoUrl, photoPath });
-  if (shop.photoPath && shop.photoPath !== photoPath) {
+  await point({ photoUrl, photoPath });
+  if (oldPath && oldPath !== photoPath) {
     try {
-      await photos.remove(shop.photoPath);
+      await photos.remove(oldPath);
     } catch {
       // A leftover file costs a little storage and is not shown anywhere.
     }
   }
   return photoUrl;
+}
+
+export interface DealPhotoStore {
+  getShopByOwner(uid: string): Promise<ShopRecord | null>;
+  getDeal(id: string): Promise<DealRecord | null>;
+  patchDealPhoto(id: string, patch: { photoUrl: string | null; photoPath: string | null }): Promise<void>;
+}
+
+/**
+ * Adds, replaces or removes (image null) the photo of one of the owner's offers. Ended offers
+ * cannot be changed. Returns the new photo's address.
+ */
+export async function setDealPhoto(
+  store: DealPhotoStore,
+  photos: PhotoStore,
+  args: { uid: string; dealId: unknown; image: unknown; now: number },
+): Promise<string | null> {
+  const dealId = args.dealId;
+  if (typeof dealId !== 'string' || dealId.length === 0 || dealId.length > 100 || dealId.includes('/')) {
+    throw new ShopError('deal-not-found');
+  }
+  const photo = args.image === null ? null : decodePhoto(args.image);
+  const shop = await requireShop(store, args.uid);
+  const deal = await store.getDeal(dealId);
+  if (!deal || deal.shopCode !== shop.code) throw new ShopError('deal-not-found');
+  if (deal.status === 'ended') throw new ShopError('deal-ended');
+  return replacePhoto(photos, photo, `shops/${shop.code}/deals/${deal.id}/photo-${args.now}`, deal.photoPath, (patch) =>
+    store.patchDealPhoto(deal.id, patch),
+  );
 }

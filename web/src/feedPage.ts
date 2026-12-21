@@ -4,6 +4,7 @@ import type { Backend, FeedItem } from './backend/types';
 import { config } from './config';
 import { endsLabel, feedCategories, filterFeed, sortFeed } from './feed';
 import { offerCard, offerHref } from './offerCard';
+import { photoSrc } from './shopLinks';
 import { h, lockup } from './ui';
 
 function card(item: FeedItem, now: number): HTMLElement {
@@ -14,6 +15,7 @@ function card(item: FeedItem, now: number): HTMLElement {
     eyebrow: item.shopName,
     headline: item.headline,
     meta: endsLabel(item.endsAt, now),
+    photo: photoSrc(item.photoUrl),
   });
 }
 

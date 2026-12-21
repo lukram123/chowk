@@ -23,6 +23,8 @@ export interface Deal {
   endsAt: number;
   oneUsePerCustomer: boolean;
   createdAt: number;
+  /** Optional photo of the offer. Check with photoSrc before use. */
+  photoUrl?: string | null;
 }
 
 export interface ShopOffers {
@@ -41,6 +43,7 @@ export interface FeedItem {
   tag: string;
   endsAt: number;
   createdAt: number;
+  photoUrl?: string | null;
 }
 
 export interface Unlocked {

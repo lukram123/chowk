@@ -29,6 +29,7 @@ export function createDemoBackend(): Backend {
             endsAt: d.endsAt,
             oneUsePerCustomer: d.oneUsePerCustomer,
             createdAt: d.createdAt,
+            photoUrl: d.photoUrl ?? null,
           })),
       };
     },
@@ -52,6 +53,7 @@ export function createDemoBackend(): Backend {
                   tag: d.tag,
                   endsAt: d.endsAt,
                   createdAt: d.createdAt,
+                  photoUrl: d.photoUrl ?? null,
                 },
               ]
             : [];

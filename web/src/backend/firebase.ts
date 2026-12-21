@@ -67,6 +67,7 @@ export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsR
           endsAt: Number(d.endsAt),
           oneUsePerCustomer: d.oneUsePerCustomer !== false,
           createdAt: Number(d.createdAt ?? 0),
+          photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
         });
       }
       deals.sort((a, b) => b.createdAt - a.createdAt);
@@ -92,6 +93,7 @@ export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsR
           tag: String(d.tag ?? ''),
           endsAt: Number(d.endsAt),
           createdAt: Number(d.createdAt ?? 0),
+          photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
         });
       }
       return items;
