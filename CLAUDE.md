@@ -39,8 +39,7 @@ Design canvas with the logo, customer screens, shop owner screens and the counte
 https://claude.ai/artifact/NEv3zwdXmt371iQhQaH3Ee
 
 Tokens (see `web/src/styles.css`): brand royal blue `#0A3A8C`, accent sky blue `#7CC4FF`,
-tint ice blue `#E8F1FE`, ink navy `#0B1B33`, muted slate `#4A5B78`, ground and cards white.
-The design canvas above still shows the earlier green and marigold palette. Display font Bricolage Grotesque, body font Instrument Sans.
+tint ice blue `#E8F1FE`, ink navy `#0B1B33`, muted slate `#4A5B78`, ground and cards white. Display font Bricolage Grotesque, body font Instrument Sans.
 The mark is a map pin holding a QR corner square (`logoMark` in `web/src/ui.ts`).
 
 ## Conventions
