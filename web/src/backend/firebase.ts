@@ -46,6 +46,8 @@ export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsR
         category: String(s.category ?? ''),
         pincode: String(s.pincode ?? ''),
         address: String(s.address ?? ''),
+        photoUrl: typeof s.photoUrl === 'string' ? s.photoUrl : null,
+        mapsUrl: typeof s.mapsUrl === 'string' ? s.mapsUrl : null,
       };
 
       const dealSnap = await getDocs(

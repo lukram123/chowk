@@ -31,6 +31,13 @@ Pieces, in build order:
 - A shop's QR opens `/s/<code>`, which lists the shop's live offers when there are several;
   feed cards link straight to one offer at `/s/<code>?offer=<deal id>`. `redeemDeal` takes the
   `dealId`. Redemption codes stay unique per shop across all its offers.
+- Shops can add an optional photo and an optional Google Maps link on the Shop details screen
+  (`/shop#details`). The shop app shrinks the photo to 1280 px JPEG and sends it to the
+  `setShopPhoto` function, which checks its bytes and saves it to Cloud Storage with a download
+  token; `storage.rules` deny all client access. Map links must be Google Maps addresses
+  (`parseMapsUrl` in `functions/src/shop.ts`, `parseMapsLink` in `web/src/shopLinks.ts`: keep
+  them in step). The shop's page shows the photo and a Directions link; check both with
+  `photoSrc` and `mapsHref` before putting them in the page. They are not copied onto deals.
 - The Flutter app waits until the web version is live and shops are renewing offers.
 
 ## Design
@@ -57,6 +64,7 @@ The mark is a map pin holding a QR corner square (`logoMark` in `web/src/ui.ts`)
 - Tests use Node's built-in runner through tsx: `npm test` in `web/` and `functions/`.
 - End-to-end testing against the Firebase emulators: `npm run emulators` in `functions/` and
   `npm run dev:emulator` in `web/` (reads `web/.env.emulator`, stand-in project `demo-chowk`).
+  The Storage emulator (port 9199) holds shop photos.
   `config.emulators` switches the SDK connections in `firebaseApp.ts` and `firebase.ts`.
 - `web/` uses no UI framework on purpose: the customer page must open fast on a phone at a shop
   counter. Build DOM with the `h` helper in `web/src/ui.ts`; never put network data into
@@ -93,6 +101,7 @@ never been run:
   firebase-functions (they type-check only against stand-in types),
 - the emulator setup (`npm run emulators`, `npm run dev:emulator`) and the emulator connections in
   `firebaseApp.ts` and `firebase.ts`,
+- `functions/src/index.ts`'s Cloud Storage calls (`photoStore`) and `storage.rules`,
 - `firestore.rules` and the two composite indexes in `firestore.indexes.json` against the
   emulator or a real project. The dashboard's "today" queries need those indexes.
 

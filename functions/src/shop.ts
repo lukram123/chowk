@@ -43,6 +43,11 @@ export interface ShopRecord {
   address: string;
   ownerUid: string;
   createdAt: number;
+  /** Public address of the shop's photo, and its path in Cloud Storage. Optional. */
+  photoUrl?: string | null;
+  photoPath?: string | null;
+  /** A Google Maps link to the shop. Optional. */
+  mapsUrl?: string | null;
 }
 
 export interface DealRecord {
@@ -382,7 +387,10 @@ export interface DashboardReader {
 }
 
 export interface Dashboard {
-  shop: Omit<ShopRecord, 'ownerUid' | 'createdAt'>;
+  shop: Omit<ShopRecord, 'ownerUid' | 'createdAt' | 'photoPath' | 'photoUrl' | 'mapsUrl'> & {
+    photoUrl: string | null;
+    mapsUrl: string | null;
+  };
   /**
    * Every offer not yet ended (running, paused, upcoming, or past its end date but extendable),
    * then the most recent ended ones. Newest first within each group.
@@ -411,7 +419,15 @@ export async function getDashboard(reader: DashboardReader, args: { uid: string;
   const ended = newestFirst.filter((d) => d.status === 'ended').slice(0, ENDED_OFFERS_SHOWN);
 
   return {
-    shop: { code: shop.code, name: shop.name, category: shop.category, pincode: shop.pincode, address: shop.address },
+    shop: {
+      code: shop.code,
+      name: shop.name,
+      category: shop.category,
+      pincode: shop.pincode,
+      address: shop.address,
+      photoUrl: shop.photoUrl ?? null,
+      mapsUrl: shop.mapsUrl ?? null,
+    },
     deals: [...notEnded, ...ended],
     today: { unlocked, used: used.length, firstVisits: used.filter((r) => r.firstVisit).length },
     todaysRedemptions: used.map((r) => ({
@@ -422,4 +438,120 @@ export async function getDashboard(reader: DashboardReader, args: { uid: string;
       billAmount: r.billAmount ?? null,
     })),
   };
+}
+
+// ---------- shop photo and map link (both optional) ----------
+
+/** Largest photo accepted, after the shop app has shrunk it. */
+export const MAX_PHOTO_BYTES = 1_500_000;
+export const MAX_MAPS_URL_LENGTH = 500;
+
+const MAPS_HOSTS = /^(?:(?:www\.)?google\.(?:com|co\.in)|maps\.google\.(?:com|co\.in))$/;
+
+/** True for a Google Maps address: a maps.app.goo.gl share link, or a /maps page on google.com or google.co.in. */
+export function isGoogleMapsUrl(url: URL): boolean {
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+  const host = url.hostname.toLowerCase();
+  if (host === 'maps.app.goo.gl') return url.pathname.length > 1;
+  if (host === 'goo.gl') return url.pathname.startsWith('/maps');
+  if (MAPS_HOSTS.test(host)) return host.startsWith('maps.') || url.pathname.startsWith('/maps');
+  return false;
+}
+
+/**
+ * The Google Maps link in what the owner pasted, which is often a whole share message
+ * ("Meera Salon https://maps.app.goo.gl/..."). Empty or null clears the link.
+ */
+export function parseMapsUrl(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'string') throw new ShopError('invalid-input', 'mapsUrl');
+  const pasted = raw.trim();
+  if (pasted === '') return null;
+  const found = pasted.match(/https?:\/\/\S+/i)?.[0] ?? (/^[\w.-]+\.[a-z]{2,}\/\S*$/i.test(pasted) ? `https://${pasted}` : '');
+  let url: URL;
+  try {
+    url = new URL(found.replace(/^http:/i, 'https:'));
+  } catch {
+    throw new ShopError('invalid-input', 'mapsUrl');
+  }
+  if (!isGoogleMapsUrl(url) || url.href.length > MAX_MAPS_URL_LENGTH) throw new ShopError('invalid-input', 'mapsUrl');
+  return url.href;
+}
+
+export type PhotoType = 'image/jpeg' | 'image/png' | 'image/webp';
+
+/** Recognises a photo by its first bytes rather than trusting what the client says it is. */
+export function photoType(bytes: Uint8Array): PhotoType | null {
+  const starts = (...sig: number[]) => sig.every((b, i) => bytes[i] === b);
+  if (bytes.length > 3 && starts(0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (bytes.length > 8 && starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
+  if (bytes.length > 12 && starts(0x52, 0x49, 0x46, 0x46) && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP') {
+    return 'image/webp';
+  }
+  return null;
+}
+
+/** Decodes the base64 photo the shop app sends, with or without a data: prefix. */
+export function decodePhoto(raw: unknown): { bytes: Uint8Array; type: PhotoType } {
+  if (typeof raw !== 'string') throw new ShopError('invalid-input', 'photo');
+  const base64 = raw.replace(/^data:image\/[a-z]+;base64,/i, '').replace(/\s+/g, '');
+  if (base64.length === 0 || base64.length > Math.ceil(MAX_PHOTO_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) {
+    throw new ShopError('invalid-input', 'photo');
+  }
+  const bytes = new Uint8Array(Buffer.from(base64, 'base64'));
+  const type = photoType(bytes);
+  if (!type || bytes.length > MAX_PHOTO_BYTES) throw new ShopError('invalid-input', 'photo');
+  return { bytes, type };
+}
+
+/** Saves and deletes photo files. `save` returns the address customers load the photo from. */
+export interface PhotoStore {
+  save(path: string, bytes: Uint8Array, type: PhotoType): Promise<string>;
+  remove(path: string): Promise<void>;
+}
+
+export interface ProfileStore {
+  getShopByOwner(uid: string): Promise<ShopRecord | null>;
+  patchShop(code: string, patch: Pick<ShopRecord, 'photoUrl' | 'photoPath'> | Pick<ShopRecord, 'mapsUrl'>): Promise<void>;
+}
+
+/** Sets or clears the shop's Google Maps link. Returns the link as saved. */
+export async function setShopMapsUrl(
+  store: ProfileStore,
+  args: { uid: string; mapsUrl: unknown },
+): Promise<string | null> {
+  const mapsUrl = parseMapsUrl(args.mapsUrl);
+  const shop = await requireShop(store, args.uid);
+  await store.patchShop(shop.code, { mapsUrl });
+  return mapsUrl;
+}
+
+/**
+ * Replaces the shop's photo, or removes it when `image` is null. The new file is saved under a
+ * new name before the shop points at it, and the old file is deleted last, so customers never
+ * see a broken photo. Returns the new photo's address.
+ */
+export async function setShopPhoto(
+  store: ProfileStore,
+  photos: PhotoStore,
+  args: { uid: string; image: unknown; now: number },
+): Promise<string | null> {
+  const photo = args.image === null ? null : decodePhoto(args.image);
+  const shop = await requireShop(store, args.uid);
+  let photoUrl: string | null = null;
+  let photoPath: string | null = null;
+  if (photo) {
+    const ext = photo.type === 'image/jpeg' ? 'jpg' : photo.type.slice('image/'.length);
+    photoPath = `shops/${shop.code}/photo-${args.now}.${ext}`;
+    photoUrl = await photos.save(photoPath, photo.bytes, photo.type);
+  }
+  await store.patchShop(shop.code, { photoUrl, photoPath });
+  if (shop.photoPath && shop.photoPath !== photoPath) {
+    try {
+      await photos.remove(shop.photoPath);
+    } catch {
+      // A leftover file costs a little storage and is not shown anywhere.
+    }
+  }
+  return photoUrl;
 }

@@ -446,6 +446,8 @@ describe('getDashboard', () => {
       category: 'Salon',
       pincode: '560102',
       address: '14, 5th Main, Sector 6',
+      photoUrl: null,
+      mapsUrl: null,
     });
     assert.deepEqual(dashboard.deals.map((d) => d.id), ['deal1', 'old']);
     assert.deepEqual(dashboard.today, { unlocked: 5, used: 2, firstVisits: 1 });

@@ -1,6 +1,7 @@
 // Shop-side demo backend, on the same browser-stored data as the customer demo.
 // It follows the server rules closely enough to show the product end to end;
 // the real rules live in functions/src/shop.ts.
+import { parseMapsLink } from '../shopLinks';
 import { demoAuth, loadDemo, pause, updateDemo, type DemoDeal, type DemoState } from '../backend/demoStore';
 import {
   CATEGORIES,
@@ -203,6 +204,29 @@ export function createDemoShopBackend(): ShopBackend {
           deal.billTotal += redemption.billAmount ?? 0;
         }
       });
+    },
+
+    // Demo photos stay in this browser's storage as data: addresses.
+    async setShopPhoto(jpegBase64) {
+      await pause(400);
+      if (jpegBase64 !== null && (!/^\/9j\/[A-Za-z0-9+/=]+$/.test(jpegBase64) || jpegBase64.length > 2_000_000)) {
+        throw new ShopFailed('invalid-input', 'photo');
+      }
+      const photoUrl = jpegBase64 === null ? null : `data:image/jpeg;base64,${jpegBase64}`;
+      updateDemo((state) => {
+        owner(state).photoUrl = photoUrl;
+      });
+      return photoUrl;
+    },
+
+    async setShopMapsUrl(pasted) {
+      await pause(250);
+      const parsed = parseMapsLink(pasted);
+      if (!parsed) throw new ShopFailed('invalid-input', 'mapsUrl');
+      updateDemo((state) => {
+        owner(state).mapsUrl = parsed.url;
+      });
+      return parsed.url;
     },
   };
 }

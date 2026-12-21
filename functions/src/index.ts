@@ -1,6 +1,7 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, type DocumentData, type Query, type Transaction } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import {
@@ -12,7 +13,15 @@ import {
   type ShopDoc,
 } from './redeem';
 import * as shopRules from './shop';
-import { ShopError, type DashboardReader, type DealRecord, type ShopRecord, type ShopStore } from './shop';
+import {
+  ShopError,
+  type DashboardReader,
+  type DealRecord,
+  type PhotoStore,
+  type ProfileStore,
+  type ShopRecord,
+  type ShopStore,
+} from './shop';
 
 initializeApp();
 const db = getFirestore();
@@ -166,6 +175,9 @@ function toShop(code: string, d: Data): ShopRecord {
     address: String(d.address ?? ''),
     ownerUid: String(d.ownerUid ?? ''),
     createdAt: Number(d.createdAt ?? 0),
+    photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
+    photoPath: typeof d.photoPath === 'string' ? d.photoPath : null,
+    mapsUrl: typeof d.mapsUrl === 'string' ? d.mapsUrl : null,
   };
 }
 
@@ -331,3 +343,42 @@ export const markCodeUsed = shopCall('markCodeUsed', async (uid, data) => {
   );
   return { ok: true };
 });
+
+// ---------- shop photo and map link ----------
+
+const profileStore: ProfileStore = {
+  getShopByOwner: (uid) => shopStore().getShopByOwner(uid),
+  async patchShop(code, patch) {
+    await db.doc(`shops/${code}`).update(patch);
+  },
+};
+
+/**
+ * Shop photos live in the project's default Cloud Storage bucket. Each file gets a download
+ * token, so customers load it straight from Storage while storage.rules keep every client out.
+ */
+const photoStore: PhotoStore = {
+  async save(path, bytes, type) {
+    const bucket = getStorage().bucket();
+    const token = randomUUID();
+    await bucket.file(path).save(Buffer.from(bytes), {
+      resumable: false,
+      contentType: type,
+      metadata: { cacheControl: 'public, max-age=31536000', metadata: { firebaseStorageDownloadTokens: token } },
+    });
+    const emulator = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
+    const origin = emulator ? `http://${emulator}` : 'https://firebasestorage.googleapis.com';
+    return `${origin}/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
+  },
+  async remove(path) {
+    await getStorage().bucket().file(path).delete({ ignoreNotFound: true });
+  },
+};
+
+export const setShopMapsUrl = shopCall('setShopMapsUrl', async (uid, data) => ({
+  mapsUrl: await shopRules.setShopMapsUrl(profileStore, { uid, mapsUrl: data.mapsUrl }),
+}));
+
+export const setShopPhoto = shopCall('setShopPhoto', async (uid, data) => ({
+  photoUrl: await shopRules.setShopPhoto(profileStore, photoStore, { uid, image: data.image ?? null, now: Date.now() }),
+}));

@@ -2,6 +2,7 @@
 import { daysLeft, formatCode, formatDay, formatRupees, formatTime } from '../format';
 import { h, icon, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
+import { mapsHref, photoSrc } from '../shopLinks';
 import { dealPhase, isRunning, offerHash, type DealPhase } from './deal';
 import { MAX_OPEN_OFFERS, type DealStatus, type ShopDealDetail } from './types';
 
@@ -124,6 +125,32 @@ function offersSection(ctx: ShopContext): HTMLElement {
   return h('section', { class: 'block' }, head, ...body);
 }
 
+function missingDetails(ctx: ShopContext): string[] {
+  const { shop } = ctx.dashboard;
+  return [photoSrc(shop.photoUrl) ? null : 'a photo', mapsHref(shop.mapsUrl) ? null : 'a Google Maps link'].filter(
+    (x): x is string => x !== null,
+  );
+}
+
+/** Asks for the optional photo and map link until both are there. */
+function detailsPrompt(ctx: ShopContext): HTMLElement | null {
+  const missing = missingDetails(ctx);
+  if (missing.length === 0) return null;
+  return h(
+    'section',
+    { class: 'card' },
+    h('h2', { class: 'card-title' }, 'Help customers find you'),
+    h('p', { class: 'muted' }, `Add ${missing.join(' and ')} to your shop's page. Optional, and takes a minute.`),
+    h('a', { class: 'button tint', href: '#details' }, 'Add shop details'),
+  );
+}
+
+/** Once both are there, a quiet link to change them. */
+function detailsDone(ctx: ShopContext): HTMLElement | null {
+  if (missingDetails(ctx).length > 0) return null;
+  return h('a', { class: 'link-button center', href: '#details' }, 'Shop photo and location');
+}
+
 export function homeView(ctx: ShopContext): View {
   const { shop, today, todaysRedemptions, deals } = ctx.dashboard;
   // With several offers, each redemption names the offer it was for.
@@ -179,7 +206,9 @@ export function homeView(ctx: ShopContext): View {
         ),
       ),
       offersSection(ctx),
+      detailsPrompt(ctx),
       h('section', { class: 'block' }, h('h2', { class: 'section-title' }, 'Today\'s redemptions'), redemptions),
+      detailsDone(ctx),
       signOut,
     ),
   };

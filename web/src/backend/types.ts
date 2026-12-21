@@ -7,6 +7,9 @@ export interface Shop {
   category: string;
   pincode: string;
   address: string;
+  /** Optional photo of the shop, and an optional Google Maps link. Check with shopLinks.ts before use. */
+  photoUrl?: string | null;
+  mapsUrl?: string | null;
 }
 
 export interface Deal {

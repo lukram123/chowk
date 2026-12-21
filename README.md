@@ -78,23 +78,25 @@ emulators run) adds the sample shop MS2041 with an offer and no owner.
 3. Create the Firestore database.
 4. Move the project to the pay-as-you-go (Blaze) plan. Cloud Functions requires it. Check
    Firebase's current pricing for phone-verification SMS before launch.
-5. Register a Web app in the project settings and copy its values into `web/.env.local`
+5. In Storage, click Get started to create the default bucket (in `asia-south1` if offered).
+   Shop photos are kept there.
+6. Register a Web app in the project settings and copy its values into `web/.env.local`
    (see `web/.env.example`). Set `VITE_SITE_URL` to the address customers will open; it goes
    into every shop's QR code. Set `VITE_DEFAULT_PINCODE` to your launch pincode so the front
    page shows its offers.
-6. Install the CLI and select the project:
+7. Install the CLI and select the project:
    ```sh
    npm install -g firebase-tools
    firebase login
    firebase use --add
    ```
-7. Build and deploy:
+8. Build and deploy:
    ```sh
    (cd functions && npm install && npm test)
    (cd web && npm install && npm test && npm run build)
-   firebase deploy --only firestore,functions,hosting
+   firebase deploy --only firestore,storage,functions,hosting
    ```
-8. Open `/shop` on your site, sign in with the shop owner's number, list the shop and publish an
+9. Open `/shop` on your site, sign in with the shop owner's number, list the shop and publish an
    offer. Print the standee from **My QR**.
 
 `cd functions && npm run seed` adds a sample shop and offer instead (needs
@@ -141,6 +143,8 @@ The shop app never touches Firestore directly; each action is a function call.
 | `updateDeal`       | Edits, extends, pauses, resumes or ends one offer. An ended offer stays ended.      |
 | `checkCode`        | Says whether a customer's code is valid at this shop, expired, or already used.     |
 | `markCodeUsed`     | Marks the code used, with an optional bill amount, and updates the offer's totals.  |
+| `setShopPhoto`     | Saves the shop photo (JPEG, PNG or WebP, up to 1.5 MB) to Storage, or removes it.   |
+| `setShopMapsUrl`   | Saves or clears the shop's Google Maps link. Only Google Maps addresses are kept.  |
 
 The rules behind these are plain functions in `functions/src/redeem.ts` and
 `functions/src/shop.ts`, tested without Firebase.

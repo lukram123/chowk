@@ -12,6 +12,9 @@ export interface ShopProfile {
   category: string;
   pincode: string;
   address: string;
+  /** Optional photo shown on the shop's page, and an optional Google Maps link. */
+  photoUrl?: string | null;
+  mapsUrl?: string | null;
 }
 
 export type DealStatus = 'live' | 'paused' | 'ended';
@@ -128,4 +131,8 @@ export interface ShopBackend extends AuthBackend {
   updateDeal(dealId: string, patch: DealPatch): Promise<void>;
   checkCode(code: string): Promise<CodeCheck>;
   markCodeUsed(code: string, billAmount: number | null): Promise<void>;
+  /** Sets or clears (null) the shop photo: a JPEG as base64, already shrunk by photo.ts. Returns its address. */
+  setShopPhoto(jpegBase64: string | null): Promise<string | null>;
+  /** Sets the Google Maps link from what the owner pasted; empty text clears it. Returns the saved link. */
+  setShopMapsUrl(pasted: string): Promise<string | null>;
 }

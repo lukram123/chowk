@@ -51,5 +51,15 @@ export function createFirebaseShopBackend(firebaseConfig: FirebaseConfig, functi
     async markCodeUsed(code, billAmount) {
       await call('markCodeUsed', { code, billAmount });
     },
+
+    async setShopPhoto(jpegBase64) {
+      const result = await call<{ photoUrl: string | null }>('setShopPhoto', { image: jpegBase64 });
+      return result.photoUrl;
+    },
+
+    async setShopMapsUrl(pasted) {
+      const result = await call<{ mapsUrl: string | null }>('setShopMapsUrl', { mapsUrl: pasted });
+      return result.mapsUrl;
+    },
   };
 }

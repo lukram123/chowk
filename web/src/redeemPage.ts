@@ -16,6 +16,7 @@ import { endsLabel } from './feed';
 import { formatCode, formatCountdown, formatDay } from './format';
 import { offerCard, offerHref } from './offerCard';
 import { otpForm } from './otpForm';
+import { mapsHref, photoSrc } from './shopLinks';
 import { h, icon, loadingView, lockup, messageView, setBusy } from './ui';
 
 interface View {
@@ -121,6 +122,45 @@ function topbar(shop: Shop): HTMLElement {
   );
 }
 
+/** Where the shop is: its address and, if the shop added one, a Directions link to Google Maps. */
+function whereLine(shop: Shop): HTMLElement | null {
+  const maps = mapsHref(shop.mapsUrl);
+  if (!shop.address && !maps) return null;
+  if (!shop.address && maps) {
+    // No address to show: the whole row is the link.
+    return h(
+      'li',
+      { class: 'where' },
+      h(
+        'a',
+        { class: 'where-link', href: maps, target: '_blank', rel: 'noopener noreferrer' },
+        icon('pin'),
+        h('span', { class: 'where-text' }, 'Get directions on Google Maps'),
+        icon('directions', 20),
+      ),
+    );
+  }
+  return h(
+    'li',
+    { class: 'where' },
+    icon('pin'),
+    h('span', { class: 'where-text' }, shop.address),
+    maps
+      ? h(
+          'a',
+          { class: 'button small tint directions', href: maps, target: '_blank', rel: 'noopener noreferrer' },
+          icon('directions', 18),
+          'Directions',
+        )
+      : null,
+  );
+}
+
+function shopPhoto(shop: Shop, className: string): HTMLElement | null {
+  const src = photoSrc(shop.photoUrl);
+  return src ? h('img', { class: className, src, alt: `${shop.name} shop front`, decoding: 'async' }) : null;
+}
+
 function listView(shop: Shop, deals: Deal[]): HTMLElement {
   document.title = `Offers at ${shop.name} · Chowk`;
   const now = Date.now();
@@ -131,6 +171,7 @@ function listView(shop: Shop, deals: Deal[]): HTMLElement {
     h(
       'main',
       { class: 'content' },
+      shopPhoto(shop, 'shop-banner'),
       h(
         'div',
         { class: 'headline' },
@@ -138,6 +179,7 @@ function listView(shop: Shop, deals: Deal[]): HTMLElement {
         h('h1', {}, `${deals.length} offers here`),
         h('p', { class: 'lead' }, 'Pick the one you want to use today.'),
       ),
+      whereLine(shop) ? h('ul', { class: 'facts' }, whereLine(shop)) : null,
       h(
         'div',
         { class: 'offer-grid' },
@@ -171,7 +213,7 @@ function dealView(
     { class: 'facts' },
     h('li', {}, icon('clock'), h('span', {}, `Valid till ${formatDay(deal.endsAt)}`)),
     deal.oneUsePerCustomer ? h('li', {}, icon('tag'), h('span', {}, 'One use per customer')) : null,
-    shop.address ? h('li', {}, icon('pin'), h('span', {}, shop.address)) : null,
+    whereLine(shop),
   );
 
   const terms =
@@ -183,7 +225,12 @@ function dealView(
     'div',
     { class: 'screen' },
     topbar(shop),
-    h('div', { class: 'hero' }, deal.tag ? h('span', { class: 'pill' }, deal.tag) : null),
+    h(
+      'div',
+      { class: photoSrc(shop.photoUrl) ? 'hero with-photo' : 'hero' },
+      shopPhoto(shop, 'hero-photo'),
+      deal.tag ? h('span', { class: 'pill' }, deal.tag) : null,
+    ),
     h(
       'main',
       { class: 'content' },

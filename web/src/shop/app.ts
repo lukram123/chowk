@@ -7,6 +7,7 @@ import { homeView } from './home';
 import { offerView } from './offer';
 import { registerView, signInView } from './onboard';
 import { qrView } from './qrPage';
+import { detailsView } from './details';
 import { resultsView } from './results';
 import type { ShopContext, View } from './shell';
 import { ShopFailed, type Dashboard, type ShopBackend } from './types';
@@ -68,6 +69,9 @@ export function mountShopApp(root: HTMLElement, backend: ShopBackend): void {
         break;
       case 'results':
         show(resultsView(ctx, dealId));
+        break;
+      case 'details':
+        show(detailsView(ctx));
         break;
       case 'qr':
         show(qrView(ctx));

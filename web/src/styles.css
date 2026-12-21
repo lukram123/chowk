@@ -864,6 +864,120 @@ h1.smaller {
   font-size: 15px;
 }
 
+/* Shop photo and location */
+
+.hero.with-photo {
+  position: relative;
+  min-height: 0;
+  aspect-ratio: 16 / 9;
+  max-height: 280px;
+  overflow: hidden;
+}
+
+.hero-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero.with-photo .pill {
+  position: relative;
+  box-shadow: 0 1px 3px rgba(11, 27, 51, 0.25);
+}
+
+.shop-banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 16px;
+  background: var(--tint);
+}
+
+.where-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.where-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--brand);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.button.directions {
+  width: auto;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.shop-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--tint);
+}
+
+.shop-photo.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 600;
+  border: 1px dashed var(--line-strong);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+label.button {
+  cursor: pointer;
+}
+
+.visually-hidden:focus-visible + label.button {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+label.button.busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+a.link-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.saved-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
 /* Several offers in the shop app */
 
 .button.inline {

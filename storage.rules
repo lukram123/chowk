@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// Shop photos are written by the setShopPhoto Cloud Function (admin SDK, which bypasses these
+// rules) and shown to customers through download-token links, which these rules don't block.
+// No client reads, lists or writes the bucket directly.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
