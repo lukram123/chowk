@@ -57,7 +57,7 @@ export function icon(name: IconName, size = 20, strokeWidth = 2): SVGSVGElement 
 }
 
 /** The Chowk mark: a map pin holding a QR corner square. */
-export function logoMark(size: number, pin = '#0F4C43', square = '#FFC633'): SVGSVGElement {
+export function logoMark(size: number, pin = '#0A3A8C', square = '#7CC4FF'): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 64 64');
   svg.setAttribute('width', String(size));

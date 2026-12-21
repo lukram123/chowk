@@ -1,15 +1,16 @@
 :root {
-  --green: #0f4c43;
-  --marigold: #ffc633;
-  --ink: #10231f;
-  --ground: #f3f5f1;
-  --paper: #ffffff;
-  --muted: #4f5e5a;
-  --line: #dde3de;
-  --line-strong: #c5cec8;
-  --mint: #e3ece8;
-  --on-green: #ffffff;
-  --on-green-muted: #dcebe6;
+  /* Blues on white. */
+  --brand: #0a3a8c; /* deep royal blue: bands, primary buttons, links */
+  --accent: #7cc4ff; /* sky blue: badges, focus ring, logo square */
+  --ink: #0b1b33; /* navy-black text */
+  --ground: #ffffff; /* page background */
+  --paper: #ffffff; /* cards */
+  --muted: #4a5b78; /* slate blue secondary text */
+  --line: #dce5f3;
+  --line-strong: #c3d1e8;
+  --tint: #e8f1fe; /* ice blue tint: tint buttons, pills */
+  --on-brand: #ffffff;
+  --on-brand-muted: #d3e3ff;
   --danger: #a3261c;
   --display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
   --body: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
@@ -46,11 +47,11 @@ ul {
 }
 
 a {
-  color: var(--green);
+  color: var(--brand);
 }
 
 :focus-visible {
-  outline: 3px solid var(--marigold);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -114,7 +115,7 @@ a {
   font-weight: 800;
   font-size: 22px;
   letter-spacing: -0.5px;
-  color: var(--green);
+  color: var(--brand);
 }
 
 .icon-button {
@@ -186,13 +187,13 @@ h2 {
   display: flex;
   align-items: flex-end;
   padding: 16px 20px;
-  background: var(--green);
+  background: var(--brand);
 }
 
 .pill {
   padding: 8px 14px;
   border-radius: 999px;
-  background: var(--marigold);
+  background: var(--accent);
   color: var(--ink);
   font-size: 16px;
   font-weight: 700;
@@ -220,7 +221,7 @@ h2 {
 
 .facts svg {
   flex-shrink: 0;
-  color: var(--green);
+  color: var(--brand);
 }
 
 .terms {
@@ -264,8 +265,8 @@ h2 {
 }
 
 .button.primary {
-  background: var(--green);
-  color: var(--on-green);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .button.secondary {
@@ -276,7 +277,7 @@ h2 {
 }
 
 .button.accent {
-  background: var(--marigold);
+  background: var(--accent);
   color: var(--ink);
 }
 
@@ -291,7 +292,7 @@ h2 {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--green);
+  color: var(--brand);
   font-family: inherit;
   font-size: 15px;
   font-weight: 700;
@@ -338,7 +339,7 @@ input[type='text'] {
 }
 
 input[readonly] {
-  background: var(--mint);
+  background: var(--tint);
 }
 
 .input-row {
@@ -391,7 +392,7 @@ input.code-input {
   width: 22px;
   height: 22px;
   margin: 0;
-  accent-color: var(--green);
+  accent-color: var(--brand);
 }
 
 /* Unlocked */
@@ -402,14 +403,14 @@ input.code-input {
   align-items: center;
   gap: 10px;
   padding: 32px 20px 28px;
-  background: var(--green);
-  color: var(--on-green-muted);
+  background: var(--brand);
+  color: var(--on-brand-muted);
   text-align: center;
 }
 
 .banner h1 {
   font-size: 32px;
-  color: var(--on-green);
+  color: var(--on-brand);
 }
 
 .banner-check {
@@ -419,7 +420,7 @@ input.code-input {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: var(--marigold);
+  background: var(--accent);
   color: var(--ink);
 }
 
@@ -476,7 +477,7 @@ input.code-input {
   gap: 8px;
   min-height: 44px;
   border-radius: 12px;
-  background: var(--marigold);
+  background: var(--accent);
   color: var(--ink);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -512,8 +513,8 @@ input.code-input {
 .home {
   padding: 56px 24px 28px;
   gap: 28px;
-  background: var(--green);
-  color: var(--on-green);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .home-brand {
@@ -537,7 +538,7 @@ input.code-input {
   font-weight: 500;
   line-height: 1.3;
   letter-spacing: 0;
-  color: var(--on-green-muted);
+  color: var(--on-brand-muted);
 }
 
 .home-card {
@@ -559,8 +560,8 @@ input.code-input {
 }
 
 .button.tint {
-  background: var(--mint);
-  color: var(--green);
+  background: var(--tint);
+  color: var(--brand);
 }
 
 .pill.small {
@@ -613,7 +614,7 @@ textarea {
 }
 
 input:disabled {
-  background: var(--mint);
+  background: var(--tint);
   color: var(--muted);
 }
 
@@ -704,8 +705,8 @@ h1.smaller {
 }
 
 .shop-nav a.is-active {
-  background: var(--mint);
-  color: var(--green);
+  background: var(--tint);
+  color: var(--brand);
   font-weight: 700;
 }
 
@@ -755,15 +756,15 @@ h1.smaller {
 }
 
 .status.is-live {
-  background: var(--mint);
-  color: var(--green);
+  background: var(--tint);
+  color: var(--brand);
 }
 
 .status .dot {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: var(--green);
+  background: var(--brand);
 }
 
 .rows {
@@ -808,22 +809,22 @@ h1.smaller {
 }
 
 .chip[aria-pressed='true'] {
-  background: var(--green);
-  border-color: var(--green);
-  color: var(--on-green);
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
   font-weight: 700;
 }
 
 .prefix.big {
-  background: var(--mint);
-  border-color: var(--mint);
+  background: var(--tint);
+  border-color: var(--tint);
   font-family: var(--display);
   font-size: 24px;
   font-weight: 800;
 }
 
 .card.valid {
-  border: 2px solid var(--green);
+  border: 2px solid var(--brand);
 }
 
 .valid-head {
@@ -846,8 +847,8 @@ h1.smaller {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: var(--green);
-  color: var(--on-green);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .share-text {
@@ -859,7 +860,7 @@ h1.smaller {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--on-green-muted);
+  color: var(--on-brand-muted);
   font-size: 15px;
 }
 
@@ -952,7 +953,7 @@ details.ended .rows li {
   font-family: var(--display);
   font-size: 5.4cqw;
   font-weight: 800;
-  color: var(--green);
+  color: var(--brand);
 }
 
 .standee-brand svg {
@@ -973,7 +974,7 @@ details.ended .rows li {
   height: 50cqw;
   padding: 4cqw;
   border-radius: 5cqw;
-  background: var(--marigold);
+  background: var(--accent);
 }
 
 .standee-qr svg {
@@ -1019,8 +1020,8 @@ details.ended .rows li {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: var(--green);
-  color: var(--on-green);
+  background: var(--brand);
+  color: var(--on-brand);
   font-weight: 700;
 }
 
@@ -1097,11 +1098,11 @@ a.topbar-note {
   justify-content: space-between;
   gap: 12px;
   padding: 0 16px;
-  background: var(--green);
+  background: var(--brand);
 }
 
 .offer-category {
-  color: var(--on-green-muted);
+  color: var(--on-brand-muted);
   font-size: 14px;
 }
 
@@ -1174,7 +1175,7 @@ a.topbar-note {
 
 @media (min-width: 481px) {
   body {
-    background: var(--mint);
+    background: var(--tint);
   }
 
   #root {

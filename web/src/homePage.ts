@@ -76,7 +76,7 @@ export function mountHomePage(root: HTMLElement): void {
       h(
         'div',
         { class: 'home-brand' },
-        logoMark(72, '#FFC633', '#0F4C43'),
+        logoMark(72, '#7CC4FF', '#0A3A8C'),
         h('p', { class: 'wordmark' }, 'Chowk'),
         h('h1', {}, 'Offers from the shops on your street'),
       ),

@@ -21,7 +21,7 @@ function qrSvg(text: string): SVGSVGElement {
   background.setAttribute('fill', '#ffffff');
   const modules = document.createElementNS(SVG_NS, 'path');
   modules.setAttribute('d', path);
-  modules.setAttribute('fill', '#10231f');
+  modules.setAttribute('fill', '#0b1b33');
   svg.append(background, modules);
   return svg;
 }
