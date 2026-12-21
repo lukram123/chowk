@@ -36,7 +36,7 @@ export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsR
     sendOtp: firebase.sendOtp,
     signOut: firebase.signOut,
 
-    async getShopDeal(shopCode) {
+    async getShopOffers(shopCode) {
       const shopSnap = await getDoc(doc(db, 'shops', shopCode));
       if (!shopSnap.exists()) return null;
       const s = shopSnap.data();
@@ -49,25 +49,26 @@ export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsR
       };
 
       const dealSnap = await getDocs(
-        query(collection(db, 'deals'), where('shopCode', '==', shopCode), where('status', '==', 'live'), limit(1)),
+        query(collection(db, 'deals'), where('shopCode', '==', shopCode), where('status', '==', 'live'), limit(50)),
       );
-      const dealDoc = dealSnap.docs[0];
-      if (!dealDoc) return { shop, deal: null };
-
-      const d = dealDoc.data();
       const now = Date.now();
-      if (now < Number(d.startsAt ?? 0) || now > Number(d.endsAt ?? 0)) return { shop, deal: null };
-
-      const deal: Deal = {
-        id: dealDoc.id,
-        shopCode,
-        headline: String(d.headline ?? ''),
-        tag: String(d.tag ?? ''),
-        terms: Array.isArray(d.terms) ? d.terms.map(String) : [],
-        endsAt: Number(d.endsAt),
-        oneUsePerCustomer: d.oneUsePerCustomer !== false,
-      };
-      return { shop, deal };
+      const deals: Deal[] = [];
+      for (const dealDoc of dealSnap.docs) {
+        const d = dealDoc.data();
+        if (now < Number(d.startsAt ?? 0) || now > Number(d.endsAt ?? 0)) continue;
+        deals.push({
+          id: dealDoc.id,
+          shopCode,
+          headline: String(d.headline ?? ''),
+          tag: String(d.tag ?? ''),
+          terms: Array.isArray(d.terms) ? d.terms.map(String) : [],
+          endsAt: Number(d.endsAt),
+          oneUsePerCustomer: d.oneUsePerCustomer !== false,
+          createdAt: Number(d.createdAt ?? 0),
+        });
+      }
+      deals.sort((a, b) => b.createdAt - a.createdAt);
+      return { shop, deals };
     },
 
     async listOffers(pincode) {
@@ -82,6 +83,7 @@ export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsR
         if (now < Number(d.startsAt ?? 0) || now > Number(d.endsAt ?? 0)) continue;
         items.push({
           shopCode: String(d.shopCode ?? ''),
+          dealId: dealDoc.id,
           shopName: String(d.shopName ?? ''),
           category: String(d.shopCategory ?? ''),
           headline: String(d.headline ?? ''),
@@ -93,12 +95,12 @@ export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsR
       return items;
     },
 
-    async redeem(shopCode, whatsappOptIn) {
+    async redeem(shopCode, dealId, whatsappOptIn) {
       if (!(await firebase.isSignedIn())) throw new RedeemFailed('not-signed-in');
       try {
-        const result = await firebase.call<{ shopCode: string; whatsappOptIn?: boolean }, Unlocked>(
+        const result = await firebase.call<{ shopCode: string; dealId: string; whatsappOptIn?: boolean }, Unlocked>(
           'redeemDeal',
-          whatsappOptIn === null ? { shopCode } : { shopCode, whatsappOptIn },
+          whatsappOptIn === null ? { shopCode, dealId } : { shopCode, dealId, whatsappOptIn },
         );
         return { code: String(result.code), expiresAt: Number(result.expiresAt) };
       } catch (err) {

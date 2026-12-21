@@ -61,6 +61,8 @@ You need Node.js 22, Java 11 or newer (for the Firestore emulator) and the Fireb
      with a different number, and note the code.
    - Owner: **Check code**, type it, add a bill amount, **Mark as used**. Home now shows it.
    - Customer: reload the offer and redeem again. It should say the offer is already used.
+   - Owner: tap **New offer** and publish a second one. Customer: open `/s/<shop code>` (what the
+     QR opens); it now lists both offers to pick from.
 6. The dashboard's Firestore tab shows the shops, deals and redemptions as they are written.
 
 Everything is wiped when the emulators stop. `npm run seed:emulator` (in `functions/`, while the
@@ -107,7 +109,7 @@ not managed from the shop app.
 | -------------------- | ------------------------------------------------------------------------------ |
 | `/`                  | The launch pincode's offers if `VITE_DEFAULT_PINCODE` is set, else the entry page. |
 | `/p/<pincode>`       | Offers running in that pincode, newest first, with search and categories.      |
-| `/s/<shop code>`     | One shop's offer and the redemption flow. This is what a shop's QR opens.      |
+| `/s/<shop code>`     | One shop's offers and the redemption flow. This is what a shop's QR opens.     |
 | `/pincode`, `/code`  | Entry page: type a pincode or a shop code.                                     |
 | `/shop`              | The shop app.                                                                  |
 
@@ -116,10 +118,12 @@ not managed from the shop app.
 The feed is one Firestore query: live deals where `pincode` matches. Each deal carries a copy of
 its shop's pincode, name and category for this.
 
-1. The offer page reads `shops/<code>` and that shop's live deal straight from Firestore.
+1. The shop page reads `shops/<code>` and that shop's live deals straight from Firestore. With
+   one offer it opens it; with several it lists them. A feed card opens one offer directly at
+   `/s/<code>?offer=<deal id>`.
 2. "Redeem now" signs the customer in with a one-time code sent to their mobile (first time only).
-3. The page calls `redeemDeal`, which in one transaction:
-   - checks the shop has a live deal that has started and not ended,
+3. The page calls `redeemDeal` with the shop code and the deal id, which in one transaction:
+   - checks the deal belongs to that shop, is live, has started and has not ended,
    - returns the customer's existing code if it is still valid,
    - refuses a second use of a one-use deal, and refuses once the deal's limit is reached,
    - otherwise issues a 4-digit code, unique among the shop's unexpired codes, valid for 10 minutes.
@@ -132,9 +136,9 @@ The shop app never touches Firestore directly; each action is a function call.
 | Function           | What it does                                                                        |
 | ------------------ | ----------------------------------------------------------------------------------- |
 | `registerShop`     | Lists the shop and gives it a code such as `MS2041`. One shop per mobile number.    |
-| `getShopDashboard` | The shop, its current offer with totals, and today's unlocks and redemptions.       |
-| `createDeal`       | Publishes an offer. A shop has one offer at a time.                                 |
-| `updateDeal`       | Edits, extends, pauses, resumes or ends the offer. An ended offer stays ended.      |
+| `getShopDashboard` | The shop, its offers with totals (open ones, then the 10 latest ended), and today.  |
+| `createDeal`       | Publishes an offer. A shop can have up to 10 offers running or paused at once.      |
+| `updateDeal`       | Edits, extends, pauses, resumes or ends one offer. An ended offer stays ended.      |
 | `checkCode`        | Says whether a customer's code is valid at this shop, expired, or already used.     |
 | `markCodeUsed`     | Marks the code used, with an optional bill amount, and updates the offer's totals.  |
 

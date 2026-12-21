@@ -30,18 +30,15 @@ function txStore(tx: Transaction): RedeemStore {
       if (!snap.exists) return null;
       return { code: shopCode, name: String(snap.get('name') ?? '') } satisfies ShopDoc;
     },
-    async getLiveDeal(shopCode) {
-      const snap = await tx.get(
-        db.collection('deals').where('shopCode', '==', shopCode).where('status', '==', 'live').limit(1),
-      );
-      const doc = snap.docs[0];
-      if (!doc) return null;
-      const d = doc.data();
+    async getDeal(dealId) {
+      const doc = await tx.get(db.doc(`deals/${dealId}`));
+      if (!doc.exists) return null;
+      const d = doc.data() ?? {};
       return {
         id: doc.id,
-        shopCode,
+        shopCode: String(d.shopCode ?? ''),
         headline: String(d.headline ?? ''),
-        status: 'live',
+        status: d.status === 'paused' || d.status === 'ended' ? d.status : 'live',
         startsAt: Number(d.startsAt ?? 0),
         endsAt: Number(d.endsAt ?? 0),
         oneUsePerCustomer: d.oneUsePerCustomer !== false,
@@ -88,16 +85,22 @@ function txStore(tx: Transaction): RedeemStore {
 export const redeemDeal = onCall({ region: REGION }, async (request) => {
   const { uid, phone } = requirePhoneUser(request);
 
-  const data = (request.data ?? {}) as { shopCode?: unknown; whatsappOptIn?: unknown };
+  const data = (request.data ?? {}) as { shopCode?: unknown; dealId?: unknown; whatsappOptIn?: unknown };
   if (typeof data.shopCode !== 'string' || data.shopCode.length > 40) {
     throw new HttpsError('invalid-argument', 'shopCode is required.');
   }
+  // Firestore ids never contain "/"; refusing one keeps the id from naming another path.
+  if (typeof data.dealId !== 'string' || !data.dealId || data.dealId.length > 100 || data.dealId.includes('/')) {
+    throw new HttpsError('invalid-argument', 'dealId is required.');
+  }
   const shopCode = data.shopCode;
+  const dealId = data.dealId;
 
   try {
     const result = await db.runTransaction((tx) =>
       redeem(txStore(tx), {
         shopCode,
+        dealId,
         uid,
         now: Date.now(),
         randomCode: fourDigits,

@@ -31,7 +31,7 @@ function step(n: number, text: string): HTMLElement {
 }
 
 export function qrView(ctx: ShopContext): View {
-  const { shop, deal } = ctx.dashboard;
+  const { shop, deals } = ctx.dashboard;
   const site = config.siteUrl ?? window.location.origin;
   const link = `${site}/s/${shop.code}`;
   const printedCode = `${shop.code.slice(0, 2)} ${shop.code.slice(2)}`;
@@ -43,7 +43,7 @@ export function qrView(ctx: ShopContext): View {
       'div',
       { class: 'standee-page' },
       h('div', { class: 'standee-brand' }, logoMark(28), h('span', {}, 'Chowk')),
-      h('p', { class: 'standee-title' }, 'Scan for today\'s offer'),
+      h('p', { class: 'standee-title' }, 'Scan for today\'s offers'),
       h('div', { class: 'standee-qr' }, qrSvg(link)),
       h('div', {}, h('p', { class: 'standee-shop' }, shop.name), h('p', { class: 'standee-code' }, `Shop code ${printedCode}`)),
       h(
@@ -61,35 +61,38 @@ export function qrView(ctx: ShopContext): View {
   printButton.addEventListener('click', () => window.print());
 
   let share: HTMLElement | null = null;
-  if (deal) {
-    const phase = dealPhase(deal, Date.now());
-    if (phase === 'live' || phase === 'scheduled') {
-      const text = h('textarea', { id: 'share-text', class: 'share-text', readonly: true, rows: 6 });
-      text.value = shareText(shop, deal, link);
-      const copy = h('button', { class: 'button secondary', type: 'button' }, 'Copy text');
-      copy.addEventListener('click', () => {
-        void (async () => {
-          try {
-            await navigator.clipboard.writeText(text.value);
-          } catch {
-            text.select();
-            document.execCommand('copy');
-          }
-          copy.textContent = 'Copied';
-          setTimeout(() => {
-            copy.textContent = 'Copy text';
-          }, 2000);
-        })();
-      });
-      share = h(
-        'section',
-        { class: 'card no-print' },
-        h('h2', { class: 'card-title' }, 'Share your offer'),
-        h('label', { for: 'share-text' }, 'Paste this in WhatsApp'),
-        text,
-        copy,
-      );
-    }
+  // Live and upcoming offers, newest first; paused ones are left out because customers cannot use them.
+  const now = Date.now();
+  const shareable = deals.filter((d) => {
+    const phase = dealPhase(d, now);
+    return phase === 'live' || phase === 'scheduled';
+  });
+  if (shareable.length > 0) {
+    const text = h('textarea', { id: 'share-text', class: 'share-text', readonly: true, rows: Math.max(6, shareable.length * 2 + 3) });
+    text.value = shareText(shop, shareable, link);
+    const copy = h('button', { class: 'button secondary', type: 'button' }, 'Copy text');
+    copy.addEventListener('click', () => {
+      void (async () => {
+        try {
+          await navigator.clipboard.writeText(text.value);
+        } catch {
+          text.select();
+          document.execCommand('copy');
+        }
+        copy.textContent = 'Copied';
+        setTimeout(() => {
+          copy.textContent = 'Copy text';
+        }, 2000);
+      })();
+    });
+    share = h(
+      'section',
+      { class: 'card no-print' },
+      h('h2', { class: 'card-title' }, shareable.length > 1 ? 'Share your offers' : 'Share your offer'),
+      h('label', { for: 'share-text' }, 'Paste this in WhatsApp'),
+      text,
+      copy,
+    );
   }
 
   return {
@@ -97,7 +100,7 @@ export function qrView(ctx: ShopContext): View {
       'qr',
       'My QR',
       shop.name,
-      h('p', { class: 'muted no-print' }, 'Print this on A5 paper and keep it on your counter. It stays the same when your offer changes.'),
+      h('p', { class: 'muted no-print' }, 'Print this on A5 paper and keep it on your counter. It stays the same when your offers change; customers who scan it see every offer you are running.'),
       standee,
       printButton,
       share,

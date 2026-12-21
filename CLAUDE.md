@@ -26,7 +26,11 @@ Pieces, in build order:
 - Shops confirm a redemption by typing the customer's code and marking it used.
 - One site and one deploy for customers and shops; the shop app is a lazily loaded part of
   `web/`, not a separate project.
-- A shop has one offer at a time, and one shop per owner mobile number.
+- One shop per owner mobile number. A shop can run up to 10 offers at once (`MAX_OPEN_OFFERS`
+  in `functions/src/shop.ts` and `web/src/shop/types.ts`; keep them equal).
+- A shop's QR opens `/s/<code>`, which lists the shop's live offers when there are several;
+  feed cards link straight to one offer at `/s/<code>?offer=<deal id>`. `redeemDeal` takes the
+  `dealId`. Redemption codes stay unique per shop across all its offers.
 - The Flutter app waits until the web version is live and shops are renewing offers.
 
 ## Design
@@ -65,7 +69,9 @@ The mark is a map pin holding a QR corner square (`logoMark` in `web/src/ui.ts`)
   `createDeal`, so the feed is a single query. Shops cannot be edited yet; when that is added,
   it must update the shop's open deal too.
 - The feed page widens on large screens (`#root.wide`); every other page stays phone-width.
-- Shop screens are addressed by hash (`/shop#check`), so the phone's back button works.
+- Shop screens are addressed by hash (`/shop#check`), so the phone's back button works. Screens
+  about one offer carry its id: `#offer/<id>` edits it, `#results/<id>` shows its results,
+  and a bare `#offer` creates a new one.
 - `web/src/qr.ts` is our own QR encoder (versions 1 to 6, level M). Its output was checked by
   decoding with OpenCV; `qr.test.ts` pins two verified codes. Re-verify with a real decoder
   before changing it.

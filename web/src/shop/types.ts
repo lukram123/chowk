@@ -1,6 +1,9 @@
 // What the shop app needs from a backend. Implemented by firebase.ts and demo.ts.
 import type { AuthBackend } from '../backend/types';
 
+/** How many offers a shop can have running or paused at once (MAX_OPEN_OFFERS on the server). */
+export const MAX_OPEN_OFFERS = 10;
+
 export const CATEGORIES = ['Food', 'Grocery', 'Fashion', 'Salon', 'Electronics', 'Fitness', 'Other'] as const;
 
 export interface ShopProfile {
@@ -31,10 +34,13 @@ export interface ShopDealDetail {
   firstVisitCount: number;
   /** Sum of bill amounts entered, in rupees. */
   billTotal: number;
+  createdAt: number;
 }
 
 export interface RedemptionRow {
   code: string;
+  /** The offer the code was for. */
+  dealId: string;
   usedAt: number;
   firstVisit: boolean;
   billAmount: number | null;
@@ -42,8 +48,11 @@ export interface RedemptionRow {
 
 export interface Dashboard {
   shop: ShopProfile;
-  /** The running or paused offer; otherwise the most recent ended one; null if there has never been one. */
-  deal: ShopDealDetail | null;
+  /**
+   * Every offer not yet ended (running, paused, upcoming, or past its end date), newest first,
+   * then the most recent ended ones. Empty if there has never been one.
+   */
+  deals: ShopDealDetail[];
   today: { unlocked: number; used: number; firstVisits: number };
   todaysRedemptions: RedemptionRow[];
 }
@@ -79,7 +88,7 @@ export type ShopFailure =
   | 'no-shop'
   | 'already-registered'
   | 'invalid-input'
-  | 'has-open-deal'
+  | 'too-many-offers'
   | 'deal-not-found'
   | 'deal-ended'
   | 'code-not-found'
@@ -91,7 +100,7 @@ export const SHOP_FAILURES: readonly ShopFailure[] = [
   'no-shop',
   'already-registered',
   'invalid-input',
-  'has-open-deal',
+  'too-many-offers',
   'deal-not-found',
   'deal-ended',
   'code-not-found',

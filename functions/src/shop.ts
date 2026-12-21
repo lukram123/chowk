@@ -8,12 +8,16 @@ const DAY = 24 * 60 * 60 * 1000;
 const INDIA_OFFSET = 5.5 * 60 * 60 * 1000;
 /** A deal can run for at most this long from its start. */
 export const MAX_DEAL_DAYS = 92;
+/** How many offers a shop can have running or paused at once. Offers past their end date do not count. */
+export const MAX_OPEN_OFFERS = 10;
+/** How many ended offers the dashboard lists, newest first. */
+export const ENDED_OFFERS_SHOWN = 10;
 
 export type ShopFailure =
   | 'invalid-input'
   | 'already-registered'
   | 'no-shop'
-  | 'has-open-deal'
+  | 'too-many-offers'
   | 'deal-not-found'
   | 'deal-ended'
   | 'code-not-found'
@@ -250,10 +254,9 @@ async function requireShop(store: Pick<ShopStore, 'getShopByOwner'>, uid: string
 
 // ---------- deals ----------
 
-/** The shop's deal that is not ended, if any. The rules below keep it to at most one. */
-export function openDeal(deals: DealRecord[]): DealRecord | null {
-  const open = deals.filter((d) => d.status !== 'ended').sort((a, b) => b.createdAt - a.createdAt);
-  return open[0] ?? null;
+/** Offers that are running, paused or yet to start: not ended, and not past their end date. */
+export function openDeals(deals: DealRecord[], now: number): DealRecord[] {
+  return deals.filter((d) => d.status !== 'ended' && d.endsAt >= now);
 }
 
 export async function createDeal(
@@ -264,11 +267,9 @@ export async function createDeal(
   const input = validateDealInput(args.input, now);
   const shop = await requireShop(store, args.uid);
 
-  const current = openDeal(await store.listDeals(shop.code));
-  if (current) {
-    // A deal whose end date has passed makes way for the new one; a running or paused one does not.
-    if (current.endsAt > now) throw new ShopError('has-open-deal');
-    store.patchDeal(current.id, { status: 'ended', updatedAt: now });
+  // A shop can run several offers at once, up to a limit.
+  if (openDeals(await store.listDeals(shop.code), now).length >= MAX_OPEN_OFFERS) {
+    throw new ShopError('too-many-offers');
   }
 
   const deal: DealRecord = {
@@ -294,7 +295,9 @@ export async function updateDeal(
   store: ShopStore,
   args: { uid: string; dealId: unknown; patch: unknown; now: number },
 ): Promise<void> {
-  if (typeof args.dealId !== 'string' || !args.dealId) throw new ShopError('deal-not-found');
+  if (typeof args.dealId !== 'string' || !args.dealId || args.dealId.includes('/')) {
+    throw new ShopError('deal-not-found');
+  }
   const shop = await requireShop(store, args.uid);
   const deal = await store.getDeal(args.dealId);
   if (!deal || deal.shopCode !== shop.code) throw new ShopError('deal-not-found');
@@ -380,10 +383,19 @@ export interface DashboardReader {
 
 export interface Dashboard {
   shop: Omit<ShopRecord, 'ownerUid' | 'createdAt'>;
-  /** The running or paused deal; otherwise the most recent ended one; null if the shop never had one. */
-  deal: DealRecord | null;
+  /**
+   * Every offer not yet ended (running, paused, upcoming, or past its end date but extendable),
+   * then the most recent ended ones. Newest first within each group.
+   */
+  deals: DealRecord[];
   today: { unlocked: number; used: number; firstVisits: number };
-  todaysRedemptions: Array<{ code: string; usedAt: number; firstVisit: boolean; billAmount: number | null }>;
+  todaysRedemptions: Array<{
+    code: string;
+    dealId: string;
+    usedAt: number;
+    firstVisit: boolean;
+    billAmount: number | null;
+  }>;
 }
 
 export async function getDashboard(reader: DashboardReader, args: { uid: string; now: number }): Promise<Dashboard> {
@@ -394,14 +406,17 @@ export async function getDashboard(reader: DashboardReader, args: { uid: string;
     reader.countUnlockedSince(shop.code, since),
     reader.listUsedSince(shop.code, since),
   ]);
-  const latest = [...deals].sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+  const newestFirst = [...deals].sort((a, b) => b.createdAt - a.createdAt);
+  const notEnded = newestFirst.filter((d) => d.status !== 'ended');
+  const ended = newestFirst.filter((d) => d.status === 'ended').slice(0, ENDED_OFFERS_SHOWN);
 
   return {
     shop: { code: shop.code, name: shop.name, category: shop.category, pincode: shop.pincode, address: shop.address },
-    deal: openDeal(deals) ?? latest,
+    deals: [...notEnded, ...ended],
     today: { unlocked, used: used.length, firstVisits: used.filter((r) => r.firstVisit).length },
     todaysRedemptions: used.map((r) => ({
       code: r.code,
+      dealId: r.dealId,
       usedAt: r.usedAt ?? 0,
       firstVisit: r.firstVisit,
       billAmount: r.billAmount ?? null,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { dealPhase, extendedEnd, shareText } from './deal';
+import { dealPhase, extendedEnd, isRunning, offerHash, shareText } from './deal';
 
 const NOW = Date.UTC(2026, 9, 4, 10, 0); // 4 Oct 2026, 3:30 pm in India
 const DAY = 24 * 60 * 60 * 1000;
@@ -30,14 +30,46 @@ describe('extendedEnd', () => {
   });
 });
 
+describe('isRunning and offerHash', () => {
+  it('counts live, paused and upcoming offers as running', () => {
+    assert.deepEqual(
+      (['live', 'paused', 'scheduled', 'expired', 'ended'] as const).map(isRunning),
+      [true, true, true, false, false],
+    );
+  });
+
+  it('puts the offer id in the screen address', () => {
+    assert.equal(offerHash('results', 'abc'), '#results/abc');
+    assert.equal(offerHash('offer', 'a/b c'), '#offer/a%2Fb%20c');
+  });
+});
+
 describe('shareText', () => {
-  it('builds a post with the offer, validity and link', () => {
-    const shop = { code: 'MS2041', name: 'Meera Salon', category: 'Salon', pincode: '560102', address: '' };
-    const text = shareText(shop, { headline: 'Flat 30% off haircut and styling', endsAt: endOf(12) }, 'https://chowk.example/s/MS2041');
+  const shop = { code: 'MS2041', name: 'Meera Salon', category: 'Salon', pincode: '560102', address: '' };
+  const link = 'https://chowk.example/s/MS2041';
+
+  it('builds a post for one offer with its validity and the link', () => {
     assert.equal(
-      text,
+      shareText(shop, [{ headline: 'Flat 30% off haircut and styling', endsAt: endOf(12) }], link),
       'Flat 30% off haircut and styling at Meera Salon, 560102.\n' +
         'Valid till 12 Oct.\n' +
+        'Scan the Chowk QR at the shop counter, or open https://chowk.example/s/MS2041',
+    );
+  });
+
+  it('lists several offers, each with its own end date', () => {
+    assert.equal(
+      shareText(
+        shop,
+        [
+          { headline: 'Flat 30% off haircut and styling', endsAt: endOf(12) },
+          { headline: 'Free head massage with any haircut', endsAt: endOf(9) },
+        ],
+        link,
+      ),
+      'Offers at Meera Salon, 560102:\n' +
+        '• Flat 30% off haircut and styling (till 12 Oct)\n' +
+        '• Free head massage with any haircut (till 9 Oct)\n' +
         'Scan the Chowk QR at the shop counter, or open https://chowk.example/s/MS2041',
     );
   });

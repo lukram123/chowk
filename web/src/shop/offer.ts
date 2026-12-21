@@ -1,8 +1,8 @@
-// Create an offer, or edit the one that is running.
+// Create an offer (#offer), or edit one that is running (#offer/<id>).
 import { fromIndiaDateInput, toIndiaDateInput } from '../format';
 import { h, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
-import { dealPhase } from './deal';
+import { dealPhase, isRunning } from './deal';
 import { ShopFailed, type DealInput, type DealPatch } from './types';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -16,12 +16,23 @@ const FIELD_MESSAGES: Record<string, string> = {
   terms: 'Use up to 6 terms, each under 100 characters.',
 };
 
-export function offerView(ctx: ShopContext): View {
+export function offerView(ctx: ShopContext, dealId: string | null): View {
   const now = Date.now();
-  const current = ctx.dashboard.deal;
-  const phase = current ? dealPhase(current, now) : null;
-  // A running, paused or upcoming offer is edited; otherwise this form creates a new one.
-  const editing = current && (phase === 'live' || phase === 'paused' || phase === 'scheduled') ? current : null;
+  const current = dealId ? ctx.dashboard.deals.find((d) => d.id === dealId) : undefined;
+  // Only a running, paused or upcoming offer can be edited.
+  const editing = current && isRunning(dealPhase(current, now)) ? current : null;
+  if (dealId && !editing) {
+    return {
+      el: shell(
+        'home',
+        'Edit offer',
+        ctx.dashboard.shop.name,
+        h('p', { class: 'muted' }, 'This offer has ended, so it can no longer be changed.'),
+        h('a', { class: 'button primary', href: '#offer' }, 'Create a new offer'),
+        h('a', { class: 'button secondary', href: '#home' }, 'Back to Home'),
+      ),
+    };
+  }
 
   const headline = h('input', { id: 'offer-headline', type: 'text', maxlength: 80, placeholder: 'Flat 30% off haircut and styling' });
   const tag = h('input', { id: 'offer-tag', type: 'text', maxlength: 16, placeholder: '30% off' });
@@ -123,6 +134,6 @@ export function offerView(ctx: ShopContext): View {
   });
 
   return {
-    el: shell('offer', editing ? 'Edit offer' : 'New offer', ctx.dashboard.shop.name, form),
+    el: shell(editing ? 'home' : 'offer', editing ? 'Edit offer' : 'New offer', ctx.dashboard.shop.name, form),
   };
 }

@@ -863,6 +863,63 @@ h1.smaller {
   font-size: 15px;
 }
 
+/* Several offers in the shop app */
+
+.button.inline {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.rows li .row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-offer {
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rows li:has(.row-offer) {
+  padding: 6px 0;
+}
+
+details.ended {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+
+details.ended summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+details.ended .rows li {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 8px 0;
+}
+
+.ended-headline {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ended-link {
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
 /* Counter standee: sized in container units so it scales from a phone preview to A5 paper. */
 
 .standee {

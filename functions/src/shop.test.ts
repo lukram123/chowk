@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { RedemptionDoc } from './redeem';
 import {
+  ENDED_OFFERS_SHOWN,
   MAX_DEAL_DAYS,
+  MAX_OPEN_OFFERS,
   ShopError,
   checkCode,
   createDeal,
@@ -259,18 +261,32 @@ describe('createDeal', () => {
     assert.equal(await failure(createDeal(store, { uid: 'nobody', input: dealInput, now: NOW })), 'no-shop');
   });
 
-  it('refuses while another deal is running or paused', async () => {
-    for (const status of ['live', 'paused'] as const) {
-      const { store } = makeStore({ shops: [meera], deals: [deal({ status })] });
-      assert.equal(await failure(createDeal(store, { uid: 'owner1', input: dealInput, now: NOW })), 'has-open-deal');
-    }
+  it('runs alongside the shop\'s other offers, leaving them untouched', async () => {
+    const { store, deals } = makeStore({
+      shops: [meera],
+      deals: [deal({ id: 'a', status: 'live' }), deal({ id: 'b', status: 'paused' }), deal({ id: 'c', endsAt: NOW - 1 })],
+    });
+    const created = await createDeal(store, { uid: 'owner1', input: dealInput, now: NOW });
+    assert.equal(deals.get(created.id)?.status, 'live');
+    assert.deepEqual(['a', 'b', 'c'].map((id) => deals.get(id)?.status), ['live', 'paused', 'live']);
   });
 
-  it('ends a deal whose date has passed and creates the new one', async () => {
-    const { store, deals } = makeStore({ shops: [meera], deals: [deal({ endsAt: NOW - 1 })] });
+  it('stops at the limit of open offers, not counting ended or past ones', async () => {
+    const open = Array.from({ length: MAX_OPEN_OFFERS }, (_, i) => deal({ id: `open${i}` }));
+    const full = makeStore({ shops: [meera], deals: open });
+    assert.equal(await failure(createDeal(full.store, { uid: 'owner1', input: dealInput, now: NOW })), 'too-many-offers');
+
+    const done = [deal({ id: 'ended', status: 'ended' }), deal({ id: 'past', endsAt: NOW - 1 })];
+    const roomy = makeStore({ shops: [meera], deals: [...open.slice(1), ...done] });
+    const created = await createDeal(roomy.store, { uid: 'owner1', input: dealInput, now: NOW });
+    assert.equal(roomy.deals.get(created.id)?.status, 'live');
+  });
+
+  it('does not count another shop\'s offers', async () => {
+    const others = Array.from({ length: MAX_OPEN_OFFERS }, (_, i) => deal({ id: `other${i}`, shopCode: 'ZZ0001' }));
+    const { store, deals } = makeStore({ shops: [meera], deals: others });
     const created = await createDeal(store, { uid: 'owner1', input: dealInput, now: NOW });
-    assert.equal(deals.get('deal1')?.status, 'ended');
-    assert.equal(deals.get(created.id)?.status, 'live');
+    assert.equal(deals.get(created.id)?.shopCode, 'MS2041');
   });
 });
 
@@ -431,27 +447,41 @@ describe('getDashboard', () => {
       pincode: '560102',
       address: '14, 5th Main, Sector 6',
     });
-    assert.equal(dashboard.deal?.id, 'deal1');
+    assert.deepEqual(dashboard.deals.map((d) => d.id), ['deal1', 'old']);
     assert.deepEqual(dashboard.today, { unlocked: 5, used: 2, firstVisits: 1 });
     assert.deepEqual(dashboard.todaysRedemptions, [
-      { code: '1111', usedAt: NOW - MINUTE, firstVisit: true, billAmount: 800 },
-      { code: '2222', usedAt: NOW - 90 * MINUTE, firstVisit: false, billAmount: null },
+      { code: '1111', dealId: 'deal1', usedAt: NOW - MINUTE, firstVisit: true, billAmount: 800 },
+      { code: '2222', dealId: 'deal1', usedAt: NOW - 90 * MINUTE, firstVisit: false, billAmount: null },
     ]);
   });
 
-  it('falls back to the most recent ended deal, and to none', async () => {
+  it('lists every offer not ended, newest first, then the latest ended ones', async () => {
     const reader = (deals: DealRecord[]) => ({
       getShopByOwner: async () => meera,
       listDeals: async () => deals,
       countUnlockedSince: async () => 0,
       listUsedSince: async () => [],
     });
-    const ended = await getDashboard(
-      reader([deal({ id: 'older', status: 'ended', createdAt: NOW - 40 * DAY }), deal({ id: 'newer', status: 'ended' })]),
+    const mixed = await getDashboard(
+      reader([
+        deal({ id: 'endedOld', status: 'ended', createdAt: NOW - 40 * DAY }),
+        deal({ id: 'live1', createdAt: NOW - 3 * DAY }),
+        deal({ id: 'endedNew', status: 'ended', createdAt: NOW - 2 * DAY }),
+        deal({ id: 'paused', status: 'paused', createdAt: NOW - DAY }),
+        deal({ id: 'pastEnd', endsAt: NOW - 1, createdAt: NOW - 50 * DAY }),
+      ]),
       { uid: 'owner1', now: NOW },
     );
-    assert.equal(ended.deal?.id, 'newer');
-    assert.equal((await getDashboard(reader([]), { uid: 'owner1', now: NOW })).deal, null);
+    // Past its end date but not ended: still listed with the open ones, so it can be extended.
+    assert.deepEqual(mixed.deals.map((d) => d.id), ['paused', 'live1', 'pastEnd', 'endedNew', 'endedOld']);
+    assert.deepEqual((await getDashboard(reader([]), { uid: 'owner1', now: NOW })).deals, []);
+
+    const many = Array.from({ length: ENDED_OFFERS_SHOWN + 5 }, (_, i) =>
+      deal({ id: `e${i}`, status: 'ended', createdAt: NOW - i * DAY }),
+    );
+    const capped = await getDashboard(reader(many), { uid: 'owner1', now: NOW });
+    assert.equal(capped.deals.length, ENDED_OFFERS_SHOWN);
+    assert.equal(capped.deals[0].id, 'e0');
   });
 
   it('needs a shop', async () => {

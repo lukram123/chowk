@@ -65,7 +65,8 @@ async function start(root: HTMLElement): Promise<void> {
   const feedPincode = feedMatch ? feedMatch[1] : path === '/' ? parsePincode(config.defaultPincode ?? '') : null;
 
   if (shopMatch) {
-    mountRedeemPage(page, normalizeShopCode(safeDecode(shopMatch[1])), backend);
+    const offer = new URLSearchParams(window.location.search).get('offer');
+    mountRedeemPage(page, normalizeShopCode(safeDecode(shopMatch[1])), backend, offer);
   } else if (feedPincode) {
     root.classList.add('wide'); // the feed uses the full width on larger screens
     mountFeedPage(page, feedPincode, backend);

@@ -39,8 +39,8 @@ function makeStore(overrides: { deal?: Partial<DealDoc> | null; redemptions?: Re
     async getShop(code) {
       return code === shop.code ? shop : null;
     },
-    async getLiveDeal(code) {
-      return deal && deal.shopCode === code && deal.status === 'live' ? deal : null;
+    async getDeal(id) {
+      return deal && deal.id === id ? deal : null;
     },
     async getRedemption(id) {
       return redemptions.get(id) ?? null;
@@ -85,8 +85,8 @@ function redemption(partial: Partial<RedemptionDoc>): RedemptionDoc {
   };
 }
 
-function attempt(store: RedeemStore, code = '1234', shopCode = 'MS2041') {
-  return redeem(store, { shopCode, uid: 'u1', now: NOW, randomCode: codes(code) });
+function attempt(store: RedeemStore, code = '1234', shopCode = 'MS2041', dealId = 'deal1') {
+  return redeem(store, { shopCode, dealId, uid: 'u1', now: NOW, randomCode: codes(code) });
 }
 
 async function failure(promise: Promise<unknown>) {
@@ -170,6 +170,7 @@ describe('redeem', () => {
     const { store } = makeStore({ redemptions: [other] });
     const result = await redeem(store, {
       shopCode: 'MS2041',
+      dealId: 'deal1',
       uid: 'u1',
       now: NOW,
       randomCode: codes('4827', '5555'),
@@ -187,6 +188,13 @@ describe('redeem', () => {
     assert.equal(await failure(attempt(makeStore({ deal: null }).store)), 'no-live-deal');
     assert.equal(await failure(attempt(makeStore({ deal: { status: 'paused' } }).store)), 'no-live-deal');
     assert.equal(await failure(attempt(makeStore({ deal: { startsAt: NOW + 1 } }).store)), 'no-live-deal');
+  });
+
+  it('refuses an unknown offer, or one that belongs to another shop', async () => {
+    assert.equal(await failure(attempt(makeStore().store, '1234', 'MS2041', 'nope')), 'no-live-deal');
+    assert.equal(await failure(attempt(makeStore().store, '1234', 'MS2041', '')), 'no-live-deal');
+    const elsewhere = makeStore({ deal: { shopCode: 'ZZ0001' } });
+    assert.equal(await failure(attempt(elsewhere.store)), 'no-live-deal');
   });
 
   it('reports a deal that has ended', async () => {

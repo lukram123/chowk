@@ -1,16 +1,20 @@
 // The page a customer lands on after scanning a shop's QR: /s/<shop code>.
-// Deal -> verify mobile number (first time only) -> code to show the shopkeeper.
+// A shop may run several offers: the page lists them, or opens one directly
+// (/s/<shop code>?offer=<id>, or when there is only one).
+// Offer -> verify mobile number (first time only) -> code to show the shopkeeper.
 import {
   RedeemFailed,
   type Backend,
   type Deal,
   type RedeemFailure,
   type Shop,
-  type ShopDeal,
+  type ShopOffers,
   type Unlocked,
 } from './backend/types';
 import { config } from './config';
+import { endsLabel } from './feed';
 import { formatCode, formatCountdown, formatDay } from './format';
+import { offerCard, offerHref } from './offerCard';
 import { otpForm } from './otpForm';
 import { h, icon, loadingView, lockup, messageView, setBusy } from './ui';
 
@@ -20,7 +24,12 @@ interface View {
   dispose?: () => void;
 }
 
-export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Backend): void {
+export function mountRedeemPage(
+  root: HTMLElement,
+  shopCode: string,
+  backend: Backend,
+  chosenDealId: string | null,
+): void {
   let dispose: (() => void) | undefined;
 
   function show(view: View): void {
@@ -32,9 +41,9 @@ export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Ba
 
   async function load(): Promise<void> {
     show({ el: loadingView() });
-    let data: ShopDeal | null;
+    let data: ShopOffers | null;
     try {
-      data = await backend.getShopDeal(shopCode);
+      data = await backend.getShopOffers(shopCode);
     } catch {
       show({
         el: messageView({
@@ -49,16 +58,24 @@ export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Ba
       show({ el: failureView('shop-not-found') });
       return;
     }
-    if (!data.deal) {
-      show({ el: failureView('no-live-deal', data.shop) });
+    const { shop, deals } = data;
+    if (deals.length === 0) {
+      show({ el: failureView('no-live-deal', shop) });
       return;
     }
-    showDeal(data.shop, data.deal);
+    offerCount = deals.length;
+    // A link to one offer opens it; if that offer has ended, the shop's other offers show instead.
+    const chosen = chosenDealId ? deals.find((d) => d.id === chosenDealId) : undefined;
+    if (chosen) showDeal(shop, chosen);
+    else if (deals.length === 1) showDeal(shop, deals[0]);
+    else show({ el: listView(shop, deals) });
   }
+
+  let offerCount = 0;
 
   function showDeal(shop: Shop, deal: Deal): void {
     show({
-      el: dealView(shop, deal, async (button) => {
+      el: dealView(shop, deal, offerCount, async (button) => {
         setBusy(button, true);
         let signedIn = false;
         try {
@@ -83,7 +100,7 @@ export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Ba
 
   async function unlock(shop: Shop, deal: Deal, whatsappOptIn: boolean | null): Promise<void> {
     try {
-      const unlocked = await backend.redeem(shop.code, whatsappOptIn);
+      const unlocked = await backend.redeem(shop.code, deal.id, whatsappOptIn);
       show(unlockedView(shop, deal, unlocked, () => unlock(shop, deal, null)));
     } catch (err) {
       const reason: RedeemFailure = err instanceof RedeemFailed ? err.reason : 'unknown';
@@ -104,7 +121,47 @@ function topbar(shop: Shop): HTMLElement {
   );
 }
 
-function dealView(shop: Shop, deal: Deal, onRedeem: (button: HTMLButtonElement) => void): HTMLElement {
+function listView(shop: Shop, deals: Deal[]): HTMLElement {
+  document.title = `Offers at ${shop.name} · Chowk`;
+  const now = Date.now();
+  return h(
+    'div',
+    { class: 'screen' },
+    topbar(shop),
+    h(
+      'main',
+      { class: 'content' },
+      h(
+        'div',
+        { class: 'headline' },
+        h('p', { class: 'eyebrow' }, [shop.name, shop.category].filter(Boolean).join(' · ')),
+        h('h1', {}, `${deals.length} offers here`),
+        h('p', { class: 'lead' }, 'Pick the one you want to use today.'),
+      ),
+      h(
+        'div',
+        { class: 'offer-grid' },
+        ...deals.map((deal) =>
+          offerCard({
+            href: offerHref(shop.code, deal.id),
+            tag: deal.tag,
+            bandNote: '',
+            eyebrow: '',
+            headline: deal.headline,
+            meta: endsLabel(deal.endsAt, now),
+          }),
+        ),
+      ),
+    ),
+  );
+}
+
+function dealView(
+  shop: Shop,
+  deal: Deal,
+  offerCount: number,
+  onRedeem: (button: HTMLButtonElement) => void,
+): HTMLElement {
   document.title = `${deal.headline} at ${shop.name} · Chowk`;
   const redeemButton = h('button', { class: 'button primary', type: 'button' }, 'Redeem now');
   redeemButton.addEventListener('click', () => onRedeem(redeemButton));
@@ -143,6 +200,9 @@ function dealView(shop: Shop, deal: Deal, onRedeem: (button: HTMLButtonElement) 
         { class: 'actions' },
         redeemButton,
         h('p', { class: 'hint' }, 'First time here? You verify your mobile number once.'),
+        offerCount > 1
+          ? h('a', { class: 'button secondary', href: `/s/${encodeURIComponent(shop.code)}` }, `See all ${offerCount} offers here`)
+          : null,
       ),
     ),
   );

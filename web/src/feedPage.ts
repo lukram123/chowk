@@ -3,26 +3,18 @@
 import type { Backend, FeedItem } from './backend/types';
 import { config } from './config';
 import { endsLabel, feedCategories, filterFeed, sortFeed } from './feed';
+import { offerCard, offerHref } from './offerCard';
 import { h, lockup } from './ui';
 
 function card(item: FeedItem, now: number): HTMLElement {
-  return h(
-    'a',
-    { class: 'offer-card', href: `/s/${encodeURIComponent(item.shopCode)}` },
-    h(
-      'div',
-      { class: 'offer-band' },
-      item.tag ? h('span', { class: 'pill small' }, item.tag) : h('span', {}),
-      h('span', { class: 'offer-category' }, item.category),
-    ),
-    h(
-      'div',
-      { class: 'offer-body' },
-      h('p', { class: 'eyebrow' }, item.shopName),
-      h('h2', { class: 'offer-headline' }, item.headline),
-      h('p', { class: 'muted small-text' }, endsLabel(item.endsAt, now)),
-    ),
-  );
+  return offerCard({
+    href: offerHref(item.shopCode, item.dealId),
+    tag: item.tag,
+    bandNote: item.category,
+    eyebrow: item.shopName,
+    headline: item.headline,
+    meta: endsLabel(item.endsAt, now),
+  });
 }
 
 export function mountFeedPage(root: HTMLElement, pincode: string, backend: Backend): void {

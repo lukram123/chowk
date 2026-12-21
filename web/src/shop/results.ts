@@ -2,7 +2,7 @@
 import { formatDay, formatRupees, fromIndiaDateInput, toIndiaDateInput } from '../format';
 import { h, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
-import { dealPhase, extendedEnd } from './deal';
+import { dealPhase, extendedEnd, offerHash } from './deal';
 import { endsLine, phasePill } from './home';
 import { ShopFailed, type DealPatch } from './types';
 
@@ -10,16 +10,17 @@ function tile(label: string, value: number): HTMLElement {
   return h('div', { class: 'tile' }, h('p', { class: 'tile-label' }, label), h('p', { class: 'tile-value' }, String(value)));
 }
 
-export function resultsView(ctx: ShopContext): View {
-  const { deal, shop } = ctx.dashboard;
+export function resultsView(ctx: ShopContext, chosenId: string | null): View {
+  const { shop } = ctx.dashboard;
+  const deal = chosenId ? ctx.dashboard.deals.find((d) => d.id === chosenId) : undefined;
   if (!deal) {
     return {
       el: shell(
-        'offer',
+        'home',
         'Results',
         shop.name,
-        h('p', { class: 'muted' }, 'You have not created an offer yet.'),
-        h('a', { class: 'button primary', href: '#offer' }, 'Create an offer'),
+        h('p', { class: 'muted' }, 'We could not find this offer. Pick one from your offers on Home.'),
+        h('a', { class: 'button primary', href: '#home' }, 'Back to Home'),
       ),
     };
   }
@@ -71,7 +72,7 @@ export function resultsView(ctx: ShopContext): View {
 
   if (phase === 'ended') {
     return {
-      el: shell('offer', 'Results', shop.name, summary, tiles, bills, h('a', { class: 'button primary', href: '#offer' }, 'Create a new offer')),
+      el: shell('home', 'Results', shop.name, summary, tiles, bills, h('a', { class: 'button primary', href: '#offer' }, 'Create a new offer')),
     };
   }
 
@@ -148,7 +149,7 @@ export function resultsView(ctx: ShopContext): View {
 
   return {
     el: shell(
-      'offer',
+      'home',
       'Results',
       shop.name,
       summary,
@@ -156,7 +157,7 @@ export function resultsView(ctx: ShopContext): View {
       bills,
       extend,
       error,
-      h('div', { class: 'button-row two' }, h('a', { class: 'button secondary', href: '#offer' }, phase === 'expired' ? 'New offer' : 'Edit offer'), endButton),
+      h('div', { class: 'button-row two' }, h('a', { class: 'button secondary', href: phase === 'expired' ? '#offer' : offerHash('offer', deal.id) }, phase === 'expired' ? 'New offer' : 'Edit offer'), endButton),
     ),
   };
 }

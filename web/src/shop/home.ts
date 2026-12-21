@@ -1,9 +1,9 @@
-// Home: the code-check shortcut, today's numbers, the current offer and today's redemptions.
+// Home: the code-check shortcut, today's numbers, the shop's offers and today's redemptions.
 import { daysLeft, formatCode, formatDay, formatRupees, formatTime } from '../format';
 import { h, icon, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
-import { dealPhase, type DealPhase } from './deal';
-import type { DealStatus, ShopDealDetail } from './types';
+import { dealPhase, isRunning, offerHash, type DealPhase } from './deal';
+import { MAX_OPEN_OFFERS, type DealStatus, type ShopDealDetail } from './types';
 
 function tile(label: string, value: number): HTMLElement {
   return h('div', { class: 'tile' }, h('p', { class: 'tile-label' }, label), h('p', { class: 'tile-value' }, String(value)));
@@ -29,67 +29,106 @@ export function endsLine(deal: ShopDealDetail, now: number): string {
   return `Ends ${formatDay(deal.endsAt)} · ${days === 1 ? 'last day' : `${days} days left`}`;
 }
 
-function dealCard(ctx: ShopContext, error: HTMLElement): HTMLElement {
-  const { deal } = ctx.dashboard;
-  if (!deal) {
-    return h(
-      'section',
-      { class: 'card' },
-      h('h2', { class: 'card-title' }, 'No offer yet'),
-      h('p', { class: 'muted' }, 'Create your first offer. Customers can redeem it as soon as you publish.'),
-      h('a', { class: 'button primary', href: '#offer' }, 'Create an offer'),
-    );
-  }
-
-  const now = Date.now();
-  const phase = dealPhase(deal, now);
-  const running = phase === 'live' || phase === 'paused' || phase === 'scheduled';
-
-  const actions: HTMLElement[] = [];
-  if (running) {
-    actions.push(h('a', { class: 'button small tint', href: '#results' }, 'Results'));
-    actions.push(h('a', { class: 'button small secondary', href: '#offer' }, 'Edit'));
-    if (phase !== 'scheduled') {
-      const next: DealStatus = phase === 'paused' ? 'live' : 'paused';
-      const toggle = h('button', { class: 'button small secondary', type: 'button' }, phase === 'paused' ? 'Resume' : 'Pause');
-      toggle.addEventListener('click', () => {
-        void (async () => {
-          error.textContent = '';
-          setBusy(toggle, true, '…');
-          try {
-            await ctx.backend.updateDeal(deal.id, { status: next });
-            await ctx.reload();
-          } catch (err) {
-            setBusy(toggle, false);
-            error.textContent = failureMessage(err);
-          }
-        })();
-      });
-      actions.push(toggle);
-    }
-  } else {
-    actions.push(h('a', { class: 'button small tint', href: '#results' }, phase === 'expired' ? 'Extend' : 'Results'));
-    actions.push(h('a', { class: 'button small secondary', href: '#offer' }, 'New offer'));
+/** One running offer, with its own Results, Edit and Pause or Resume. */
+function runningCard(ctx: ShopContext, deal: ShopDealDetail, phase: DealPhase, now: number): HTMLElement {
+  const error = h('p', { class: 'field-error', role: 'alert' });
+  const actions: HTMLElement[] = [
+    h('a', { class: 'button small tint', href: offerHash('results', deal.id) }, 'Results'),
+    h('a', { class: 'button small secondary', href: offerHash('offer', deal.id) }, 'Edit'),
+  ];
+  if (phase !== 'scheduled') {
+    const next: DealStatus = phase === 'paused' ? 'live' : 'paused';
+    const toggle = h('button', { class: 'button small secondary', type: 'button' }, phase === 'paused' ? 'Resume' : 'Pause');
+    toggle.addEventListener('click', () => {
+      void (async () => {
+        error.textContent = '';
+        setBusy(toggle, true, '…');
+        try {
+          await ctx.backend.updateDeal(deal.id, { status: next });
+          await ctx.reload();
+        } catch (err) {
+          setBusy(toggle, false);
+          error.textContent = failureMessage(err);
+        }
+      })();
+    });
+    actions.push(toggle);
   }
 
   return h(
     'section',
-    { class: 'card' },
-    h(
-      'div',
-      { class: 'card-row' },
-      phasePill(deal, phase),
-      running ? h('span', { class: 'muted small-text' }, endsLine(deal, now)) : null,
-    ),
+    { class: 'card offer-row' },
+    h('div', { class: 'card-row' }, phasePill(deal, phase), h('span', { class: 'muted small-text' }, endsLine(deal, now))),
     h('p', { class: 'ticket-offer' }, deal.headline),
     h('div', { class: 'button-row' }, ...actions),
     error,
   );
 }
 
+/** An offer that has ended, or whose end date has passed: a line with a link to its results. */
+function endedRow(deal: ShopDealDetail, phase: DealPhase): HTMLElement {
+  return h(
+    'li',
+    {},
+    h('span', { class: 'ended-headline' }, deal.headline),
+    h(
+      'a',
+      { href: offerHash('results', deal.id), class: 'ended-link' },
+      phase === 'expired' ? `Ended ${formatDay(deal.endsAt)} · Extend` : `Ended ${formatDay(deal.endsAt)} · Results`,
+    ),
+  );
+}
+
+function offersSection(ctx: ShopContext): HTMLElement {
+  const now = Date.now();
+  const phased = ctx.dashboard.deals.map((deal) => ({ deal, phase: dealPhase(deal, now) }));
+  const running = phased.filter(({ phase }) => isRunning(phase));
+  const ended = phased.filter(({ phase }) => !isRunning(phase));
+  const full = running.length >= MAX_OPEN_OFFERS;
+
+  const head = h(
+    'div',
+    { class: 'card-row' },
+    h('h2', { class: 'section-title' }, running.length > 1 ? `Your offers (${running.length})` : 'Your offers'),
+    full ? null : h('a', { class: 'button small tint inline', href: '#offer' }, icon('plus', 18), 'New offer'),
+  );
+
+  const body: Array<HTMLElement | null> = [];
+  if (running.length === 0) {
+    body.push(
+      h(
+        'section',
+        { class: 'card' },
+        h('h2', { class: 'card-title' }, ended.length > 0 ? 'No offer running' : 'No offer yet'),
+        h('p', { class: 'muted' }, 'Create an offer. Customers can redeem it as soon as you publish.'),
+        h('a', { class: 'button primary', href: '#offer' }, 'Create an offer'),
+      ),
+    );
+  } else {
+    body.push(...running.map(({ deal, phase }) => runningCard(ctx, deal, phase, now)));
+  }
+  if (full) {
+    body.push(h('p', { class: 'muted small-text' }, `You are running ${MAX_OPEN_OFFERS} offers, the most at once. End one to add another.`));
+  }
+  if (ended.length > 0) {
+    body.push(
+      h(
+        'details',
+        { class: 'ended' },
+        h('summary', {}, `Ended offers (${ended.length})`),
+        h('ul', { class: 'rows' }, ...ended.map(({ deal, phase }) => endedRow(deal, phase))),
+      ),
+    );
+  }
+
+  return h('section', { class: 'block' }, head, ...body);
+}
+
 export function homeView(ctx: ShopContext): View {
-  const { shop, today, todaysRedemptions } = ctx.dashboard;
-  const error = h('p', { class: 'field-error', role: 'alert' });
+  const { shop, today, todaysRedemptions, deals } = ctx.dashboard;
+  // With several offers, each redemption names the offer it was for.
+  const headlines = new Map(deals.map((d) => [d.id, d.headline]));
+  const showOffer = new Set(todaysRedemptions.map((r) => r.dealId)).size > 1 || deals.length > 1;
 
   const redemptions =
     todaysRedemptions.length > 0
@@ -100,7 +139,12 @@ export function homeView(ctx: ShopContext): View {
             h(
               'li',
               {},
-              h('span', { class: 'row-code' }, formatCode(r.code)),
+              h(
+                'span',
+                { class: 'row-main' },
+                h('span', { class: 'row-code' }, formatCode(r.code)),
+                showOffer && headlines.has(r.dealId) ? h('span', { class: 'row-offer' }, headlines.get(r.dealId) ?? '') : null,
+              ),
               h(
                 'span',
                 { class: 'muted' },
@@ -134,7 +178,7 @@ export function homeView(ctx: ShopContext): View {
           tile('First visits', today.firstVisits),
         ),
       ),
-      dealCard(ctx, error),
+      offersSection(ctx),
       h('section', { class: 'block' }, h('h2', { class: 'section-title' }, 'Today\'s redemptions'), redemptions),
       signOut,
     ),

@@ -116,6 +116,7 @@ export function checkView(ctx: ShopContext): View {
           return;
         }
         showUsed(check);
+        void ctx.refresh();
       })();
     });
 

@@ -4,6 +4,7 @@
 import { demoAuth, loadDemo, pause, updateDemo, type DemoDeal, type DemoState } from '../backend/demoStore';
 import {
   CATEGORIES,
+  MAX_OPEN_OFFERS,
   ShopFailed,
   type Dashboard,
   type DealInput,
@@ -22,15 +23,10 @@ function owner(state: DemoState) {
   return shop;
 }
 
-function openDeal(state: DemoState, shopCode: string): DemoDeal | null {
-  const open = state.deals
-    .filter((d) => d.shopCode === shopCode && d.status !== 'ended')
-    .sort((a, b) => b.createdAt - a.createdAt);
-  return open[0] ?? null;
-}
+const ENDED_OFFERS_SHOWN = 10;
 
 function detail(deal: DemoDeal): ShopDealDetail {
-  const { shopCode: _shopCode, createdAt: _createdAt, ...rest } = deal;
+  const { shopCode: _shopCode, ...rest } = deal;
   return rest;
 }
 
@@ -81,12 +77,13 @@ export function createDemoShopBackend(): ShopBackend {
       const usedToday = mine
         .filter((r) => r.status === 'used' && (r.usedAt ?? 0) >= dayStart)
         .sort((a, b) => (b.usedAt ?? 0) - (a.usedAt ?? 0));
-      const latest = state.deals.filter((d) => d.shopCode === shop.code).sort((a, b) => b.createdAt - a.createdAt)[0];
-      const deal = openDeal(state, shop.code) ?? latest ?? null;
+      const newestFirst = state.deals.filter((d) => d.shopCode === shop.code).sort((a, b) => b.createdAt - a.createdAt);
+      const notEnded = newestFirst.filter((d) => d.status !== 'ended');
+      const ended = newestFirst.filter((d) => d.status === 'ended').slice(0, ENDED_OFFERS_SHOWN);
 
       return {
         shop,
-        deal: deal ? detail(deal) : null,
+        deals: [...notEnded, ...ended].map(detail),
         today: {
           unlocked: mine.filter((r) => r.createdAt >= dayStart).length,
           used: usedToday.length,
@@ -94,6 +91,7 @@ export function createDemoShopBackend(): ShopBackend {
         },
         todaysRedemptions: usedToday.map((r) => ({
           code: r.code,
+          dealId: r.dealId,
           usedAt: r.usedAt ?? 0,
           firstVisit: r.firstVisit,
           billAmount: r.billAmount,
@@ -141,13 +139,10 @@ export function createDemoShopBackend(): ShopBackend {
         if (input.startsAt < now - DAY) throw new ShopFailed('invalid-input', 'startsAt');
         checkDates(input.startsAt, input.endsAt, now);
 
-        const current = openDeal(state, shop.code);
-        if (current) {
-          if (current.endsAt > now) throw new ShopFailed('has-open-deal');
-          current.status = 'ended';
-        }
+        const open = state.deals.filter((d) => d.shopCode === shop.code && d.status !== 'ended' && d.endsAt >= now);
+        if (open.length >= MAX_OPEN_OFFERS) throw new ShopFailed('too-many-offers');
         state.deals.push({
-          id: `demo-${now}`,
+          id: `demo-${now}-${Math.floor(Math.random() * 1e6)}`,
           shopCode: shop.code,
           ...input,
           headline: input.headline.trim(),

@@ -19,17 +19,19 @@ export interface Deal {
   terms: string[];
   endsAt: number;
   oneUsePerCustomer: boolean;
+  createdAt: number;
 }
 
-export interface ShopDeal {
+export interface ShopOffers {
   shop: Shop;
-  /** null when the shop has no offer running. */
-  deal: Deal | null;
+  /** The offers running right now, newest first. Empty when there are none. */
+  deals: Deal[];
 }
 
 /** One live offer in a pincode's feed. */
 export interface FeedItem {
   shopCode: string;
+  dealId: string;
   shopName: string;
   category: string;
   headline: string;
@@ -86,9 +88,9 @@ export interface AuthBackend {
 
 export interface Backend extends AuthBackend {
   /** null when no shop has this code. */
-  getShopDeal(shopCode: string): Promise<ShopDeal | null>;
+  getShopOffers(shopCode: string): Promise<ShopOffers | null>;
   /** Offers running right now at shops in the pincode, in no particular order. */
   listOffers(pincode: string): Promise<FeedItem[]>;
-  /** Throws RedeemFailed. `whatsappOptIn` is null when the customer was not asked. */
-  redeem(shopCode: string, whatsappOptIn: boolean | null): Promise<Unlocked>;
+  /** Unlocks one offer. Throws RedeemFailed. `whatsappOptIn` is null when the customer was not asked. */
+  redeem(shopCode: string, dealId: string, whatsappOptIn: boolean | null): Promise<Unlocked>;
 }

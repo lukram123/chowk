@@ -33,6 +33,13 @@ export function mountShopApp(root: HTMLElement, backend: ShopBackend): void {
       async reload(hash) {
         await load(hash);
       },
+      async refresh() {
+        try {
+          dashboard = await backend.getDashboard();
+        } catch {
+          // Keep what is shown; the next full load reports any problem.
+        }
+      },
       async signOut() {
         await backend.signOut();
         dashboard = null;
@@ -44,17 +51,25 @@ export function mountShopApp(root: HTMLElement, backend: ShopBackend): void {
   function route(): void {
     if (!dashboard) return;
     const ctx = context(dashboard);
-    switch (window.location.hash) {
-      case '#offer':
-        show(offerView(ctx));
+    // Screens about one offer carry its id: #offer/<id> edits it, #results/<id> shows its results.
+    const [screen, rawId] = window.location.hash.replace(/^#/, '').split('/');
+    let dealId: string | null = null;
+    try {
+      dealId = rawId ? decodeURIComponent(rawId) : null;
+    } catch {
+      dealId = null;
+    }
+    switch (screen) {
+      case 'offer':
+        show(offerView(ctx, dealId));
         break;
-      case '#check':
+      case 'check':
         show(checkView(ctx));
         break;
-      case '#results':
-        show(resultsView(ctx));
+      case 'results':
+        show(resultsView(ctx, dealId));
         break;
-      case '#qr':
+      case 'qr':
         show(qrView(ctx));
         break;
       default:

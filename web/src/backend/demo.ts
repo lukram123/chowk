@@ -8,29 +8,28 @@ export function createDemoBackend(): Backend {
   return {
     ...demoAuth,
 
-    async getShopDeal(shopCode) {
+    async getShopOffers(shopCode) {
       await pause(150);
       const state = loadDemo();
       const shop = state.shops.find((s) => s.code === shopCode);
       if (!shop) return null;
       const now = Date.now();
-      const deal = state.deals.find(
-        (d) => d.shopCode === shopCode && d.status === 'live' && d.startsAt <= now && d.endsAt >= now,
-      );
       const { ownerUid: _ownerUid, ...publicShop } = shop;
       return {
         shop: publicShop,
-        deal: deal
-          ? {
-              id: deal.id,
-              shopCode,
-              headline: deal.headline,
-              tag: deal.tag,
-              terms: deal.terms,
-              endsAt: deal.endsAt,
-              oneUsePerCustomer: deal.oneUsePerCustomer,
-            }
-          : null,
+        deals: state.deals
+          .filter((d) => d.shopCode === shopCode && d.status === 'live' && d.startsAt <= now && d.endsAt >= now)
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .map((d) => ({
+            id: d.id,
+            shopCode,
+            headline: d.headline,
+            tag: d.tag,
+            terms: d.terms,
+            endsAt: d.endsAt,
+            oneUsePerCustomer: d.oneUsePerCustomer,
+            createdAt: d.createdAt,
+          })),
       };
     },
 
@@ -46,6 +45,7 @@ export function createDemoBackend(): Backend {
             ? [
                 {
                   shopCode: shop.code,
+                  dealId: d.id,
                   shopName: shop.name,
                   category: shop.category,
                   headline: d.headline,
@@ -58,7 +58,7 @@ export function createDemoBackend(): Backend {
         });
     },
 
-    async redeem(shopCode): Promise<Unlocked> {
+    async redeem(shopCode, dealId): Promise<Unlocked> {
       await pause(300);
       return updateDemo((state) => {
         const uid = state.uid;
@@ -66,7 +66,9 @@ export function createDemoBackend(): Backend {
         if (!state.shops.some((s) => s.code === shopCode)) throw new RedeemFailed('shop-not-found');
 
         const now = Date.now();
-        const deal = state.deals.find((d) => d.shopCode === shopCode && d.status === 'live' && d.startsAt <= now);
+        const deal = state.deals.find(
+          (d) => d.id === dealId && d.shopCode === shopCode && d.status === 'live' && d.startsAt <= now,
+        );
         if (!deal) throw new RedeemFailed('no-live-deal');
         if (deal.endsAt < now) throw new RedeemFailed('deal-ended');
 
