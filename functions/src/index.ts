@@ -1,6 +1,8 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, type DocumentData, type Query, type Transaction } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import {
@@ -12,7 +14,18 @@ import {
   type ShopDoc,
 } from './redeem';
 import * as shopRules from './shop';
-import { ShopError, type DashboardReader, type DealRecord, type ShopRecord, type ShopStore } from './shop';
+import * as customerRules from './customer';
+import { CustomerError, type CustomerStore, type WishDeal } from './customer';
+import {
+  ShopError,
+  type DashboardReader,
+  type DealPhotoStore,
+  type DealRecord,
+  type PhotoStore,
+  type ProfileStore,
+  type ShopRecord,
+  type ShopStore,
+} from './shop';
 
 initializeApp();
 const db = getFirestore();
@@ -30,18 +43,15 @@ function txStore(tx: Transaction): RedeemStore {
       if (!snap.exists) return null;
       return { code: shopCode, name: String(snap.get('name') ?? '') } satisfies ShopDoc;
     },
-    async getLiveDeal(shopCode) {
-      const snap = await tx.get(
-        db.collection('deals').where('shopCode', '==', shopCode).where('status', '==', 'live').limit(1),
-      );
-      const doc = snap.docs[0];
-      if (!doc) return null;
-      const d = doc.data();
+    async getDeal(dealId) {
+      const doc = await tx.get(db.doc(`deals/${dealId}`));
+      if (!doc.exists) return null;
+      const d = doc.data() ?? {};
       return {
         id: doc.id,
-        shopCode,
+        shopCode: String(d.shopCode ?? ''),
         headline: String(d.headline ?? ''),
-        status: 'live',
+        status: d.status === 'paused' || d.status === 'ended' ? d.status : 'live',
         startsAt: Number(d.startsAt ?? 0),
         endsAt: Number(d.endsAt ?? 0),
         oneUsePerCustomer: d.oneUsePerCustomer !== false,
@@ -88,16 +98,22 @@ function txStore(tx: Transaction): RedeemStore {
 export const redeemDeal = onCall({ region: REGION }, async (request) => {
   const { uid, phone } = requirePhoneUser(request);
 
-  const data = (request.data ?? {}) as { shopCode?: unknown; whatsappOptIn?: unknown };
+  const data = (request.data ?? {}) as { shopCode?: unknown; dealId?: unknown; whatsappOptIn?: unknown };
   if (typeof data.shopCode !== 'string' || data.shopCode.length > 40) {
     throw new HttpsError('invalid-argument', 'shopCode is required.');
   }
+  // Firestore ids never contain "/"; refusing one keeps the id from naming another path.
+  if (typeof data.dealId !== 'string' || !data.dealId || data.dealId.length > 100 || data.dealId.includes('/')) {
+    throw new HttpsError('invalid-argument', 'dealId is required.');
+  }
   const shopCode = data.shopCode;
+  const dealId = data.dealId;
 
   try {
     const result = await db.runTransaction((tx) =>
       redeem(txStore(tx), {
         shopCode,
+        dealId,
         uid,
         now: Date.now(),
         randomCode: fourDigits,
@@ -163,6 +179,9 @@ function toShop(code: string, d: Data): ShopRecord {
     address: String(d.address ?? ''),
     ownerUid: String(d.ownerUid ?? ''),
     createdAt: Number(d.createdAt ?? 0),
+    photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
+    photoPath: typeof d.photoPath === 'string' ? d.photoPath : null,
+    mapsUrl: typeof d.mapsUrl === 'string' ? d.mapsUrl : null,
   };
 }
 
@@ -185,6 +204,8 @@ function toDeal(id: string, d: Data): DealRecord {
     usedCount: Number(d.usedCount ?? 0),
     firstVisitCount: Number(d.firstVisitCount ?? 0),
     billTotal: Number(d.billTotal ?? 0),
+    photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
+    photoPath: typeof d.photoPath === 'string' ? d.photoPath : null,
     createdAt: Number(d.createdAt ?? 0),
     updatedAt: Number(d.updatedAt ?? 0),
   };
@@ -326,5 +347,155 @@ export const markCodeUsed = shopCall('markCodeUsed', async (uid, data) => {
   await db.runTransaction((tx) =>
     shopRules.markCodeUsed(shopStore(tx), { uid, code: data.code, billAmount: data.billAmount, now: Date.now() }),
   );
+  return { ok: true };
+});
+
+// ---------- shop photo and map link ----------
+
+const profileStore: ProfileStore = {
+  getShopByOwner: (uid) => shopStore().getShopByOwner(uid),
+  async patchShop(code, patch) {
+    await db.doc(`shops/${code}`).update(patch);
+  },
+};
+
+/**
+ * Shop photos live in the project's default Cloud Storage bucket. Each file gets a download
+ * token, so customers load it straight from Storage while storage.rules keep every client out.
+ */
+const photoStore: PhotoStore = {
+  async save(path, bytes, type) {
+    const bucket = getStorage().bucket();
+    const token = randomUUID();
+    await bucket.file(path).save(Buffer.from(bytes), {
+      resumable: false,
+      contentType: type,
+      metadata: { cacheControl: 'public, max-age=31536000', metadata: { firebaseStorageDownloadTokens: token } },
+    });
+    const emulator = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
+    const origin = emulator ? `http://${emulator}` : 'https://firebasestorage.googleapis.com';
+    return `${origin}/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
+  },
+  async remove(path) {
+    await getStorage().bucket().file(path).delete({ ignoreNotFound: true });
+  },
+};
+
+export const setShopMapsUrl = shopCall('setShopMapsUrl', async (uid, data) => ({
+  mapsUrl: await shopRules.setShopMapsUrl(profileStore, { uid, mapsUrl: data.mapsUrl }),
+}));
+
+export const setShopPhoto = shopCall('setShopPhoto', async (uid, data) => ({
+  photoUrl: await shopRules.setShopPhoto(profileStore, photoStore, { uid, image: data.image ?? null, now: Date.now() }),
+}));
+
+const dealPhotoStore: DealPhotoStore = {
+  getShopByOwner: (uid) => shopStore().getShopByOwner(uid),
+  async getDeal(id) {
+    const snap = await db.doc(`deals/${id}`).get();
+    return snap.exists ? toDeal(snap.id, snap.data() ?? {}) : null;
+  },
+  async patchDealPhoto(id, patch) {
+    await db.doc(`deals/${id}`).update({ ...patch, updatedAt: Date.now() });
+  },
+};
+
+export const setDealPhoto = shopCall('setDealPhoto', async (uid, data) => ({
+  photoUrl: await shopRules.setDealPhoto(dealPhotoStore, photoStore, {
+    uid,
+    dealId: data.dealId,
+    image: data.image ?? null,
+    now: Date.now(),
+  }),
+}));
+
+// ---------- customer profile and wish list ----------
+
+/**
+ * The name sits on users/<uid> beside what redeemDeal keeps there; the wish list is the
+ * users/<uid>/wishlist subcollection, one document per offer, named by the deal id.
+ */
+const customerStore: CustomerStore = {
+  async getCustomer(uid) {
+    const snap = await db.doc(`users/${uid}`).get();
+    if (!snap.exists) return null;
+    const name = snap.get('name');
+    return { name: typeof name === 'string' ? name : null };
+  },
+  async setName(uid, name, now) {
+    await db.doc(`users/${uid}`).set({ name, profileUpdatedAt: now }, { merge: true });
+  },
+  async getWishlist(uid) {
+    const snap = await db.collection(`users/${uid}/wishlist`).get();
+    return snap.docs.map((d) => ({ dealId: d.id, addedAt: Number(d.get('addedAt') ?? 0) }));
+  },
+  async addWish(uid, entry) {
+    await db.doc(`users/${uid}/wishlist/${entry.dealId}`).set({ addedAt: entry.addedAt });
+  },
+  async removeWish(uid, dealId) {
+    await db.doc(`users/${uid}/wishlist/${dealId}`).delete();
+  },
+  async getDeals(ids) {
+    if (ids.length === 0) return [];
+    const snaps = await db.getAll(...ids.map((id) => db.doc(`deals/${id}`)));
+    return snaps.flatMap((snap): WishDeal[] => {
+      if (!snap.exists) return [];
+      const d = toDeal(snap.id, snap.data() ?? {});
+      return [
+        {
+          id: d.id,
+          shopCode: d.shopCode,
+          shopName: d.shopName,
+          headline: d.headline,
+          tag: d.tag,
+          photoUrl: d.photoUrl ?? null,
+          status: d.status,
+          startsAt: d.startsAt,
+          endsAt: d.endsAt,
+        },
+      ];
+    });
+  },
+};
+
+/** A function for a signed-in customer. Rule failures reach the page as failed-precondition with a reason. */
+function customerCall<T>(
+  name: string,
+  handler: (uid: string, data: Record<string, unknown>, phone: string) => Promise<T>,
+) {
+  return onCall({ region: REGION }, async (request) => {
+    const { uid, phone } = requirePhoneUser(request);
+    const data = (typeof request.data === 'object' && request.data !== null ? request.data : {}) as Record<
+      string,
+      unknown
+    >;
+    try {
+      return await handler(uid, data, phone);
+    } catch (err) {
+      if (err instanceof CustomerError) {
+        throw new HttpsError('failed-precondition', err.message, { reason: err.reason, field: err.field ?? null });
+      }
+      logger.error(`${name} failed`, { uid, err });
+      throw new HttpsError('internal', 'Something went wrong.');
+    }
+  });
+}
+
+export const getMyProfile = customerCall('getMyProfile', async (uid, _data, phone) => ({
+  ...(await customerRules.getMyProfile(customerStore, { uid, now: Date.now() })),
+  mobile: phone,
+}));
+
+export const saveProfile = customerCall('saveProfile', async (uid, data) => ({
+  name: await customerRules.saveProfile(customerStore, { uid, name: data.name, now: Date.now() }),
+}));
+
+export const addToWishlist = customerCall('addToWishlist', async (uid, data) => {
+  await customerRules.addToWishlist(customerStore, { uid, dealId: data.dealId, now: Date.now() });
+  return { ok: true };
+});
+
+export const removeFromWishlist = customerCall('removeFromWishlist', async (uid, data) => {
+  await customerRules.removeFromWishlist(customerStore, { uid, dealId: data.dealId });
   return { ok: true };
 });

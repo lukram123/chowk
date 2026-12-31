@@ -61,7 +61,8 @@ export class RedeemError extends Error {
 
 export interface RedeemStore {
   getShop(shopCode: string): Promise<ShopDoc | null>;
-  getLiveDeal(shopCode: string): Promise<DealDoc | null>;
+  /** null when there is no deal with this id. */
+  getDeal(dealId: string): Promise<DealDoc | null>;
   getRedemption(id: string): Promise<RedemptionDoc | null>;
   /** Is this code currently held by an unexpired, unused redemption at the shop? */
   isCodeActive(shopCode: string, code: string, now: number): Promise<boolean>;
@@ -72,6 +73,8 @@ export interface RedeemStore {
 
 export interface RedeemInput {
   shopCode: string;
+  /** The offer the customer chose; a shop can run several at once. */
+  dealId: string;
   uid: string;
   now: number;
   /** Returns a 4-digit string. Injected so tests are deterministic. */
@@ -103,8 +106,11 @@ export async function redeem(store: RedeemStore, input: RedeemInput): Promise<Re
   const shop = shopCode ? await store.getShop(shopCode) : null;
   if (!shop) throw new RedeemError('shop-not-found');
 
-  const deal = await store.getLiveDeal(shopCode);
-  if (!deal || deal.status !== 'live' || now < deal.startsAt) throw new RedeemError('no-live-deal');
+  const deal = input.dealId ? await store.getDeal(input.dealId) : null;
+  // An offer from another shop is treated like a missing one.
+  if (!deal || deal.shopCode !== shopCode || deal.status !== 'live' || now < deal.startsAt) {
+    throw new RedeemError('no-live-deal');
+  }
   if (now > deal.endsAt) throw new RedeemError('deal-ended');
 
   const id = `${deal.id}_${uid}`;

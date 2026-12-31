@@ -9,6 +9,7 @@ const DAY = 24 * 60 * 60 * 1000;
 function item(partial: Partial<FeedItem>): FeedItem {
   return {
     shopCode: 'MS2041',
+    dealId: 'd1',
     shopName: 'Meera Salon',
     category: 'Salon',
     headline: 'Flat 30% off haircut and styling',

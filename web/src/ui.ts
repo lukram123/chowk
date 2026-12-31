@@ -33,6 +33,12 @@ const ICONS = {
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   check: '<path d="m5 12 5 5 9-10"/>',
   home: '<path d="M4 11 12 4l8 7v9H4z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  directions: '<path d="M12 3 21 12l-9 9-9-9z"/><path d="M9.5 13.5V11h5M12.5 8.5l2 2.5-2 2.5"/>',
   qr:
     '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/>' +
     '<rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 19v1"/>',
@@ -56,7 +62,7 @@ export function icon(name: IconName, size = 20, strokeWidth = 2): SVGSVGElement 
 }
 
 /** The Chowk mark: a map pin holding a QR corner square. */
-export function logoMark(size: number, pin = '#0F4C43', square = '#FFC633'): SVGSVGElement {
+export function logoMark(size: number, pin = '#0A3A8C', square = '#7CC4FF'): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 64 64');
   svg.setAttribute('width', String(size));

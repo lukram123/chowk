@@ -1,6 +1,9 @@
 // What the shop app needs from a backend. Implemented by firebase.ts and demo.ts.
 import type { AuthBackend } from '../backend/types';
 
+/** How many offers a shop can have running or paused at once (MAX_OPEN_OFFERS on the server). */
+export const MAX_OPEN_OFFERS = 10;
+
 export const CATEGORIES = ['Food', 'Grocery', 'Fashion', 'Salon', 'Electronics', 'Fitness', 'Other'] as const;
 
 export interface ShopProfile {
@@ -9,12 +12,17 @@ export interface ShopProfile {
   category: string;
   pincode: string;
   address: string;
+  /** Optional photo shown on the shop's page, and an optional Google Maps link. */
+  photoUrl?: string | null;
+  mapsUrl?: string | null;
 }
 
 export type DealStatus = 'live' | 'paused' | 'ended';
 
 export interface ShopDealDetail {
   id: string;
+  /** Optional photo of the offer. */
+  photoUrl?: string | null;
   headline: string;
   tag: string;
   terms: string[];
@@ -31,10 +39,13 @@ export interface ShopDealDetail {
   firstVisitCount: number;
   /** Sum of bill amounts entered, in rupees. */
   billTotal: number;
+  createdAt: number;
 }
 
 export interface RedemptionRow {
   code: string;
+  /** The offer the code was for. */
+  dealId: string;
   usedAt: number;
   firstVisit: boolean;
   billAmount: number | null;
@@ -42,8 +53,11 @@ export interface RedemptionRow {
 
 export interface Dashboard {
   shop: ShopProfile;
-  /** The running or paused offer; otherwise the most recent ended one; null if there has never been one. */
-  deal: ShopDealDetail | null;
+  /**
+   * Every offer not yet ended (running, paused, upcoming, or past its end date), newest first,
+   * then the most recent ended ones. Empty if there has never been one.
+   */
+  deals: ShopDealDetail[];
   today: { unlocked: number; used: number; firstVisits: number };
   todaysRedemptions: RedemptionRow[];
 }
@@ -79,7 +93,7 @@ export type ShopFailure =
   | 'no-shop'
   | 'already-registered'
   | 'invalid-input'
-  | 'has-open-deal'
+  | 'too-many-offers'
   | 'deal-not-found'
   | 'deal-ended'
   | 'code-not-found'
@@ -91,7 +105,7 @@ export const SHOP_FAILURES: readonly ShopFailure[] = [
   'no-shop',
   'already-registered',
   'invalid-input',
-  'has-open-deal',
+  'too-many-offers',
   'deal-not-found',
   'deal-ended',
   'code-not-found',
@@ -115,8 +129,15 @@ export interface ShopBackend extends AuthBackend {
   /** Throws 'no-shop' when the signed-in person has not listed a shop yet. */
   getDashboard(): Promise<Dashboard>;
   registerShop(input: ShopInput): Promise<void>;
-  createDeal(input: DealInput): Promise<void>;
+  /** Publishes an offer and returns its id. */
+  createDeal(input: DealInput): Promise<string>;
   updateDeal(dealId: string, patch: DealPatch): Promise<void>;
   checkCode(code: string): Promise<CodeCheck>;
   markCodeUsed(code: string, billAmount: number | null): Promise<void>;
+  /** Sets or clears (null) the shop photo: a JPEG as base64, already shrunk by photo.ts. Returns its address. */
+  setShopPhoto(jpegBase64: string | null): Promise<string | null>;
+  /** Sets or clears (null) an offer's photo, a JPEG as base64 shrunk by photo.ts. Returns its address. */
+  setDealPhoto(dealId: string, jpegBase64: string | null): Promise<string | null>;
+  /** Sets the Google Maps link from what the owner pasted; empty text clears it. Returns the saved link. */
+  setShopMapsUrl(pasted: string): Promise<string | null>;
 }

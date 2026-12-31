@@ -23,11 +23,30 @@ export function extendedEnd(endsAt: number, now: number, days: number): number {
   return fromIndiaDateInput(toIndiaDateInput(base + days * DAY), true) as number;
 }
 
-/** Ready-to-paste text for a WhatsApp post about the offer. */
-export function shareText(shop: ShopProfile, deal: Pick<ShopDealDetail, 'headline' | 'endsAt'>, link: string): string {
+/** Offers a customer can see now or soon, or that are paused: the ones the owner is running. */
+export function isRunning(phase: DealPhase): boolean {
+  return phase === 'live' || phase === 'paused' || phase === 'scheduled';
+}
+
+/** The address of a screen about one offer, e.g. offerHash('results', id). */
+export function offerHash(screen: 'offer' | 'results', dealId: string): string {
+  return `#${screen}/${encodeURIComponent(dealId)}`;
+}
+
+/** Ready-to-paste text for a WhatsApp post about the shop's offers, in the order given. */
+export function shareText(
+  shop: ShopProfile,
+  deals: Array<Pick<ShopDealDetail, 'headline' | 'endsAt'>>,
+  link: string,
+): string {
+  const scan = `Scan the Chowk QR at the shop counter, or open ${link}`;
+  if (deals.length === 1) {
+    const [deal] = deals;
+    return [`${deal.headline} at ${shop.name}, ${shop.pincode}.`, `Valid till ${formatDay(deal.endsAt)}.`, scan].join('\n');
+  }
   return [
-    `${deal.headline} at ${shop.name}, ${shop.pincode}.`,
-    `Valid till ${formatDay(deal.endsAt)}.`,
-    `Scan the Chowk QR at the shop counter, or open ${link}`,
+    `Offers at ${shop.name}, ${shop.pincode}:`,
+    ...deals.map((deal) => `• ${deal.headline} (till ${formatDay(deal.endsAt)})`),
+    scan,
   ].join('\n');
 }

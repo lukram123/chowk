@@ -17,6 +17,8 @@ export interface ShopContext {
   go(hash: string): void;
   /** Fetches fresh data, then shows `hash` (or redraws the current screen). */
   reload(hash?: string): Promise<void>;
+  /** Fetches the dashboard again without changing the screen, so the next screen shown is current. */
+  refresh(): Promise<void>;
   signOut(): Promise<void>;
 }
 
@@ -26,8 +28,8 @@ export function failureMessage(err: unknown): string {
   switch (reason) {
     case 'not-signed-in':
       return 'You have been signed out. Open this page again and sign in.';
-    case 'has-open-deal':
-      return 'You already have an offer running. End it before creating a new one.';
+    case 'too-many-offers':
+      return 'You already have 10 offers running. End one before adding another.';
     case 'deal-ended':
       return 'This offer has already ended.';
     case 'deal-not-found':
@@ -37,9 +39,9 @@ export function failureMessage(err: unknown): string {
   }
 }
 
-const TABS: Array<{ tab: Tab; hash: string; label: string; iconName: 'home' | 'tag' | 'check' | 'qr' }> = [
+const TABS: Array<{ tab: Tab; hash: string; label: string; iconName: 'home' | 'plus' | 'check' | 'qr' }> = [
   { tab: 'home', hash: '#home', label: 'Home', iconName: 'home' },
-  { tab: 'offer', hash: '#offer', label: 'Offer', iconName: 'tag' },
+  { tab: 'offer', hash: '#offer', label: 'New offer', iconName: 'plus' },
   { tab: 'check', hash: '#check', label: 'Check code', iconName: 'check' },
   { tab: 'qr', hash: '#qr', label: 'My QR', iconName: 'qr' },
 ];

@@ -1,17 +1,23 @@
 // The page a customer lands on after scanning a shop's QR: /s/<shop code>.
-// Deal -> verify mobile number (first time only) -> code to show the shopkeeper.
+// A shop may run several offers: the page lists them, or opens one directly
+// (/s/<shop code>?offer=<id>, or when there is only one).
+// Offer -> verify mobile number (first time only) -> code to show the shopkeeper.
 import {
   RedeemFailed,
   type Backend,
   type Deal,
   type RedeemFailure,
   type Shop,
-  type ShopDeal,
+  type ShopOffers,
   type Unlocked,
 } from './backend/types';
 import { config } from './config';
+import { endsLabel } from './feed';
 import { formatCode, formatCountdown, formatDay } from './format';
+import { offerCard, offerHref } from './offerCard';
 import { otpForm } from './otpForm';
+import { profileChip, wishButton, withHeart } from './profile';
+import { mapsHref, photoSrc } from './shopLinks';
 import { h, icon, loadingView, lockup, messageView, setBusy } from './ui';
 
 interface View {
@@ -20,7 +26,12 @@ interface View {
   dispose?: () => void;
 }
 
-export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Backend): void {
+export function mountRedeemPage(
+  root: HTMLElement,
+  shopCode: string,
+  backend: Backend,
+  chosenDealId: string | null,
+): void {
   let dispose: (() => void) | undefined;
 
   function show(view: View): void {
@@ -32,9 +43,9 @@ export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Ba
 
   async function load(): Promise<void> {
     show({ el: loadingView() });
-    let data: ShopDeal | null;
+    let data: ShopOffers | null;
     try {
-      data = await backend.getShopDeal(shopCode);
+      data = await backend.getShopOffers(shopCode);
     } catch {
       show({
         el: messageView({
@@ -49,16 +60,24 @@ export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Ba
       show({ el: failureView('shop-not-found') });
       return;
     }
-    if (!data.deal) {
-      show({ el: failureView('no-live-deal', data.shop) });
+    const { shop, deals } = data;
+    if (deals.length === 0) {
+      show({ el: failureView('no-live-deal', shop) });
       return;
     }
-    showDeal(data.shop, data.deal);
+    offerCount = deals.length;
+    // A link to one offer opens it; if that offer has ended, the shop's other offers show instead.
+    const chosen = chosenDealId ? deals.find((d) => d.id === chosenDealId) : undefined;
+    if (chosen) showDeal(shop, chosen);
+    else if (deals.length === 1) showDeal(shop, deals[0]);
+    else show({ el: listView(shop, deals, backend) });
   }
+
+  let offerCount = 0;
 
   function showDeal(shop: Shop, deal: Deal): void {
     show({
-      el: dealView(shop, deal, async (button) => {
+      el: dealView(shop, deal, offerCount, async (button) => {
         setBusy(button, true);
         let signedIn = false;
         try {
@@ -68,7 +87,7 @@ export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Ba
         }
         if (signedIn) await unlock(shop, deal, null);
         else showVerify(shop, deal);
-      }),
+      }, backend),
     });
   }
 
@@ -83,7 +102,7 @@ export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Ba
 
   async function unlock(shop: Shop, deal: Deal, whatsappOptIn: boolean | null): Promise<void> {
     try {
-      const unlocked = await backend.redeem(shop.code, whatsappOptIn);
+      const unlocked = await backend.redeem(shop.code, deal.id, whatsappOptIn);
       show(unlockedView(shop, deal, unlocked, () => unlock(shop, deal, null)));
     } catch (err) {
       const reason: RedeemFailure = err instanceof RedeemFailed ? err.reason : 'unknown';
@@ -95,16 +114,107 @@ export function mountRedeemPage(root: HTMLElement, shopCode: string, backend: Ba
   void load();
 }
 
-function topbar(shop: Shop): HTMLElement {
+function topbar(shop: Shop, backend: Backend): HTMLElement {
   return h(
     'header',
     { class: 'topbar' },
     lockup(),
-    shop.pincode ? h('a', { class: 'topbar-note', href: `/p/${shop.pincode}`, 'aria-label': `All offers in ${shop.pincode}` }, shop.pincode) : null,
+    h(
+      'div',
+      { class: 'topbar-end' },
+      shop.pincode ? h('a', { class: 'topbar-note', href: `/p/${shop.pincode}`, 'aria-label': `All offers in ${shop.pincode}` }, shop.pincode) : null,
+      profileChip(backend),
+    ),
   );
 }
 
-function dealView(shop: Shop, deal: Deal, onRedeem: (button: HTMLButtonElement) => void): HTMLElement {
+/** Where the shop is: its address and, if the shop added one, a Directions link to Google Maps. */
+function whereLine(shop: Shop): HTMLElement | null {
+  const maps = mapsHref(shop.mapsUrl);
+  if (!shop.address && !maps) return null;
+  if (!shop.address && maps) {
+    // No address to show: the whole row is the link.
+    return h(
+      'li',
+      { class: 'where' },
+      h(
+        'a',
+        { class: 'where-link', href: maps, target: '_blank', rel: 'noopener noreferrer' },
+        icon('pin'),
+        h('span', { class: 'where-text' }, 'Get directions on Google Maps'),
+        icon('directions', 20),
+      ),
+    );
+  }
+  return h(
+    'li',
+    { class: 'where' },
+    icon('pin'),
+    h('span', { class: 'where-text' }, shop.address),
+    maps
+      ? h(
+          'a',
+          { class: 'button small tint directions', href: maps, target: '_blank', rel: 'noopener noreferrer' },
+          icon('directions', 18),
+          'Directions',
+        )
+      : null,
+  );
+}
+
+function shopPhoto(shop: Shop, className: string): HTMLElement | null {
+  const src = photoSrc(shop.photoUrl);
+  return src ? h('img', { class: className, src, alt: `${shop.name} shop front`, decoding: 'async' }) : null;
+}
+
+function listView(shop: Shop, deals: Deal[], backend: Backend): HTMLElement {
+  document.title = `Offers at ${shop.name} · Chowk`;
+  const now = Date.now();
+  return h(
+    'div',
+    { class: 'screen' },
+    topbar(shop, backend),
+    h(
+      'main',
+      { class: 'content' },
+      shopPhoto(shop, 'shop-banner'),
+      h(
+        'div',
+        { class: 'headline' },
+        h('p', { class: 'eyebrow' }, [shop.name, shop.category].filter(Boolean).join(' · ')),
+        h('h1', {}, `${deals.length} offers here`),
+        h('p', { class: 'lead' }, 'Pick the one you want to use today.'),
+      ),
+      whereLine(shop) ? h('ul', { class: 'facts' }, whereLine(shop)) : null,
+      h(
+        'div',
+        { class: 'offer-grid' },
+        ...deals.map((deal) =>
+          withHeart(
+            offerCard({
+              href: offerHref(shop.code, deal.id),
+              tag: deal.tag,
+              bandNote: '',
+              eyebrow: '',
+              headline: deal.headline,
+              meta: endsLabel(deal.endsAt, now),
+              photo: photoSrc(deal.photoUrl),
+            }),
+            wishButton(backend, deal.id, deal.headline),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function dealView(
+  shop: Shop,
+  deal: Deal,
+  offerCount: number,
+  onRedeem: (button: HTMLButtonElement) => void,
+  backend: Backend,
+): HTMLElement {
   document.title = `${deal.headline} at ${shop.name} · Chowk`;
   const redeemButton = h('button', { class: 'button primary', type: 'button' }, 'Redeem now');
   redeemButton.addEventListener('click', () => onRedeem(redeemButton));
@@ -114,7 +224,7 @@ function dealView(shop: Shop, deal: Deal, onRedeem: (button: HTMLButtonElement) 
     { class: 'facts' },
     h('li', {}, icon('clock'), h('span', {}, `Valid till ${formatDay(deal.endsAt)}`)),
     deal.oneUsePerCustomer ? h('li', {}, icon('tag'), h('span', {}, 'One use per customer')) : null,
-    shop.address ? h('li', {}, icon('pin'), h('span', {}, shop.address)) : null,
+    whereLine(shop),
   );
 
   const terms =
@@ -125,8 +235,16 @@ function dealView(shop: Shop, deal: Deal, onRedeem: (button: HTMLButtonElement) 
   return h(
     'div',
     { class: 'screen' },
-    topbar(shop),
-    h('div', { class: 'hero' }, deal.tag ? h('span', { class: 'pill' }, deal.tag) : null),
+    topbar(shop, backend),
+    h(
+      'div',
+      // The offer's own photo if it has one, else the shop's.
+      { class: photoSrc(deal.photoUrl) || photoSrc(shop.photoUrl) ? 'hero with-photo' : 'hero' },
+      photoSrc(deal.photoUrl)
+        ? h('img', { class: 'hero-photo', src: photoSrc(deal.photoUrl) ?? '', alt: deal.headline, decoding: 'async' })
+        : shopPhoto(shop, 'hero-photo'),
+      deal.tag ? h('span', { class: 'pill' }, deal.tag) : null,
+    ),
     h(
       'main',
       { class: 'content' },
@@ -143,6 +261,10 @@ function dealView(shop: Shop, deal: Deal, onRedeem: (button: HTMLButtonElement) 
         { class: 'actions' },
         redeemButton,
         h('p', { class: 'hint' }, 'First time here? You verify your mobile number once.'),
+        wishButton(backend, deal.id, deal.headline, 'full'),
+        offerCount > 1
+          ? h('a', { class: 'button secondary', href: `/s/${encodeURIComponent(shop.code)}` }, `See all ${offerCount} offers here`)
+          : null,
       ),
     ),
   );

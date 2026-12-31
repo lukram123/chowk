@@ -21,12 +21,34 @@ Pieces, in build order:
 
 - Backend is Firebase: phone sign-in, Firestore, Cloud Functions, Hosting.
 - Functions region `asia-south1`.
-- Customers can browse without signing in. Mobile verification happens only at redemption.
+- Customers browse as guests (header chip "Guest"; a one-time welcome on the feed offers
+  "Create profile" or "Continue as guest"). A profile is a verified mobile number plus a name,
+  made at `/me`. Customers who signed in only to redeem are asked for their name there.
+- Signed-in customers keep a wish list of up to 50 offers (`MAX_WISHLIST`): hearts on offer
+  cards and a button on the offer page. A guest's heart goes to `/me?save=<deal id>` and the
+  offer is saved once they sign in. Rules in `functions/src/customer.ts`; the name is on
+  `users/<uid>`, the list in `users/<uid>/wishlist/<deal id>`, read only through `getMyProfile`.
+  Page state lives in `web/src/profile.ts`.
 - The WhatsApp opt-in checkbox is unticked by default.
 - Shops confirm a redemption by typing the customer's code and marking it used.
 - One site and one deploy for customers and shops; the shop app is a lazily loaded part of
   `web/`, not a separate project.
-- A shop has one offer at a time, and one shop per owner mobile number.
+- One shop per owner mobile number. A shop can run up to 10 offers at once (`MAX_OPEN_OFFERS`
+  in `functions/src/shop.ts` and `web/src/shop/types.ts`; keep them equal).
+- A shop's QR opens `/s/<code>`, which lists the shop's live offers when there are several;
+  feed cards link straight to one offer at `/s/<code>?offer=<deal id>`. `redeemDeal` takes the
+  `dealId`. Redemption codes stay unique per shop across all its offers.
+- Shops can add an optional photo and an optional Google Maps link on the Shop details screen
+  (`/shop#details`). The shop app shrinks the photo to 1280 px JPEG and sends it to the
+  `setShopPhoto` function, which checks its bytes and saves it to Cloud Storage with a download
+  token; `storage.rules` deny all client access. Map links must be Google Maps addresses
+  (`parseMapsUrl` in `functions/src/shop.ts`, `parseMapsLink` in `web/src/shopLinks.ts`: keep
+  them in step). The shop's page shows the photo and a Directions link; check both with
+  `photoSrc` and `mapsHref` before putting them in the page. They are not copied onto deals.
+- Each offer can also have an optional photo, picked in the offer form and uploaded after the
+  offer is saved through `setDealPhoto` (stored on the deal as `photoUrl`/`photoPath`, under
+  `shops/<code>/deals/<id>/` in Storage). It shows on offer cards and at the top of the offer
+  page, where it takes the place of the shop photo.
 - The Flutter app waits until the web version is live and shops are renewing offers.
 
 ## Design
@@ -34,8 +56,8 @@ Pieces, in build order:
 Design canvas with the logo, customer screens, shop owner screens and the counter standee:
 https://claude.ai/artifact/NEv3zwdXmt371iQhQaH3Ee
 
-Tokens (see `web/src/styles.css`): green `#0F4C43`, marigold `#FFC633`, ink `#10231F`,
-ground `#F3F5F1`. Display font Bricolage Grotesque, body font Instrument Sans.
+Tokens (see `web/src/styles.css`): brand royal blue `#0A3A8C`, accent sky blue `#7CC4FF`,
+tint ice blue `#E8F1FE`, ink navy `#0B1B33`, muted slate `#4A5B78`, ground and cards white. Display font Bricolage Grotesque, body font Instrument Sans.
 The mark is a map pin holding a QR corner square (`logoMark` in `web/src/ui.ts`).
 
 ## Conventions
@@ -51,6 +73,10 @@ The mark is a map pin holding a QR corner square (`logoMark` in `web/src/ui.ts`)
   `functions/src/shop.ts`) so they can be unit tested without Firebase. `functions/src/index.ts`
   only wires them to Firestore.
 - Tests use Node's built-in runner through tsx: `npm test` in `web/` and `functions/`.
+- End-to-end testing against the Firebase emulators: `npm run emulators` in `functions/` and
+  `npm run dev:emulator` in `web/` (reads `web/.env.emulator`, stand-in project `demo-chowk`).
+  The Storage emulator (port 9199) holds shop photos.
+  `config.emulators` switches the SDK connections in `firebaseApp.ts` and `firebase.ts`.
 - `web/` uses no UI framework on purpose: the customer page must open fast on a phone at a shop
   counter. Build DOM with the `h` helper in `web/src/ui.ts`; never put network data into
   `innerHTML`.
@@ -62,7 +88,9 @@ The mark is a map pin holding a QR corner square (`logoMark` in `web/src/ui.ts`)
   `createDeal`, so the feed is a single query. Shops cannot be edited yet; when that is added,
   it must update the shop's open deal too.
 - The feed page widens on large screens (`#root.wide`); every other page stays phone-width.
-- Shop screens are addressed by hash (`/shop#check`), so the phone's back button works.
+- Shop screens are addressed by hash (`/shop#check`), so the phone's back button works. Screens
+  about one offer carry its id: `#offer/<id>` edits it, `#results/<id>` shows its results,
+  and a bare `#offer` creates a new one.
 - `web/src/qr.ts` is our own QR encoder (versions 1 to 6, level M). Its output was checked by
   decoding with OpenCV; `qr.test.ts` pins two verified codes. Re-verify with a real decoder
   before changing it.
@@ -82,6 +110,9 @@ never been run:
   `web/src/shop/firebase.ts` against the real Firebase SDK,
 - `functions/src/index.ts` and `functions/src/seed.ts` against firebase-admin and
   firebase-functions (they type-check only against stand-in types),
+- the emulator setup (`npm run emulators`, `npm run dev:emulator`) and the emulator connections in
+  `firebaseApp.ts` and `firebase.ts`,
+- `functions/src/index.ts`'s Cloud Storage calls (`photoStore`) and `storage.rules`,
 - `firestore.rules` and the two composite indexes in `firestore.indexes.json` against the
   emulator or a real project. The dashboard's "today" queries need those indexes.
 

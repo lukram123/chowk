@@ -39,7 +39,8 @@ export function createFirebaseShopBackend(firebaseConfig: FirebaseConfig, functi
     },
 
     async createDeal(input) {
-      await call('createDeal', { deal: input });
+      const result = await call<{ id: string }>('createDeal', { deal: input });
+      return result.id;
     },
 
     async updateDeal(dealId, patch) {
@@ -50,6 +51,21 @@ export function createFirebaseShopBackend(firebaseConfig: FirebaseConfig, functi
 
     async markCodeUsed(code, billAmount) {
       await call('markCodeUsed', { code, billAmount });
+    },
+
+    async setShopPhoto(jpegBase64) {
+      const result = await call<{ photoUrl: string | null }>('setShopPhoto', { image: jpegBase64 });
+      return result.photoUrl;
+    },
+
+    async setDealPhoto(dealId, jpegBase64) {
+      const result = await call<{ photoUrl: string | null }>('setDealPhoto', { dealId, image: jpegBase64 });
+      return result.photoUrl;
+    },
+
+    async setShopMapsUrl(pasted) {
+      const result = await call<{ mapsUrl: string | null }>('setShopMapsUrl', { mapsUrl: pasted });
+      return result.mapsUrl;
     },
   };
 }

@@ -24,6 +24,7 @@ export interface DemoDeal {
   firstVisitCount: number;
   billTotal: number;
   createdAt: number;
+  photoUrl?: string | null;
 }
 
 export interface DemoRedemption {
@@ -40,14 +41,22 @@ export interface DemoRedemption {
   billAmount: number | null;
 }
 
+export interface DemoCustomer {
+  name: string | null;
+  wishlist: Array<{ dealId: string; addedAt: number }>;
+}
+
 export interface DemoState {
   uid: string | null;
   shops: DemoShop[];
   deals: DemoDeal[];
   redemptions: DemoRedemption[];
+  /** By uid. Missing in browser copies saved before profiles existed. */
+  customers?: Record<string, DemoCustomer>;
 }
 
-const KEY = 'chowk-demo-v1';
+// Bumped when the sample data changes shape, so old browser copies are not reused.
+const KEY = 'chowk-demo-v2';
 const DAY = 24 * 60 * 60 * 1000;
 
 export function demoUid(mobile: string): string {
@@ -85,6 +94,13 @@ function seed(now: number): DemoState {
         'Not valid with other offers',
         'Show the unlocked code before billing',
       ], 9),
+      {
+        ...deal('demo-ms2041-massage', 'MS2041', 'Free head massage with any haircut', 'Free massage', [
+          'Weekends only',
+          'Show the unlocked code before billing',
+        ], 5),
+        createdAt: now - 2 * DAY,
+      },
       deal('demo-ab1007', 'AB1007', 'Buy 1 kg cake, get 6 cupcakes free', 'Free cupcakes', [
         'One offer per bill',
         'Show the unlocked code before billing',
