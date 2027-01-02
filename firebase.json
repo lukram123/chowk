@@ -61,7 +61,7 @@
       "port": 9199
     },
     "hosting": {
-      "port": 5000
+      "port": 500
     },
     "ui": {
       "enabled": true,
