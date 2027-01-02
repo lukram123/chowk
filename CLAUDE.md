@@ -114,21 +114,18 @@ The mark is a map pin holding a QR corner square (`logoMark` in `web/src/ui.ts`)
 
 ## Not verified yet
 
-Everything so far was written in sessions that could not install npm packages. The UI was
-tested end to end in demo mode in a headless browser and the unit tests pass, but these have
-never been run:
+GitHub Actions (`.github/workflows/ci.yml`, check `ci`) now runs `npm ci`, the tests and the
+builds in `web/` and `functions/`, and the rules tests in the emulators, against the real
+packages; lockfiles are committed. These have still never been run:
 
-- `npm install` and `vite build` in `web/` (dependency versions in the package.json files
-  were written from memory and there is no lockfile yet),
 - `web/src/backend/firebaseApp.ts`, `web/src/backend/firebase.ts` and
-  `web/src/shop/firebase.ts` against the real Firebase SDK,
-- `functions/src/index.ts` and `functions/src/seed.ts` against firebase-admin and
-  firebase-functions (they type-check only against stand-in types),
-- the emulator setup (`npm run emulators`, `npm run dev:emulator`) and the emulator connections in
-  `firebaseApp.ts` and `firebase.ts`,
+  `web/src/shop/firebase.ts` against a running backend (they compile against the real SDK),
+- `functions/src/index.ts` and `functions/src/seed.ts` against the emulators or a real project
+  (they compile against firebase-admin and firebase-functions),
+- the full emulator setup (`npm run emulators`, `npm run dev:emulator`) and the emulator
+  connections in `firebaseApp.ts` and `firebase.ts`,
 - `functions/src/index.ts`'s Cloud Storage calls (`photoStore`),
-- the two composite indexes in `firestore.indexes.json` against the
-  emulator or a real project. The dashboard's "today" queries need those indexes.
+- the two composite indexes in `firestore.indexes.json` against the emulator or a real
+  project. The dashboard's "today" queries need those indexes.
 
-Run those first in any session that has package access, fix what breaks, commit the lockfiles,
-and then delete this section.
+Check those in an end-to-end emulator run, fix what breaks, and then delete this section.
