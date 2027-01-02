@@ -43,7 +43,8 @@ Pieces, in build order:
   `setShopPhoto` function, which checks its bytes and saves it to Cloud Storage with a download
   token; `storage.rules` deny all client access. Map links must be Google Maps addresses
   (`parseMapsUrl` in `functions/src/shop.ts`, `parseMapsLink` in `web/src/shopLinks.ts`: keep
-  them in step). The shop's page shows the photo and a Directions link; check both with
+  them in step). The shop's page shows the photo, a Directions button and a See the shop button
+  (opens the shop photo in a dialog, since an offer's own photo replaces it in the header); check both with
   `photoSrc` and `mapsHref` before putting them in the page. They are not copied onto deals.
 - Each offer can also have an optional photo, picked in the offer form and uploaded after the
   offer is saved through `setDealPhoto` (stored on the deal as `photoUrl`/`photoPath`, under

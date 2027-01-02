@@ -128,43 +128,87 @@ function topbar(shop: Shop, backend: Backend): HTMLElement {
   );
 }
 
-/** Where the shop is: its address and, if the shop added one, a Directions link to Google Maps. */
+/** The shop's photo, full size, in a dialog. Esc, the close button or a tap outside closes it. */
+function openShopPhoto(shop: Shop, src: string, opener: HTMLElement): void {
+  const close = h('button', { class: 'photo-dialog-close', type: 'button', 'aria-label': 'Close' }, icon('close', 22));
+  const img = h('img', { class: 'photo-dialog-img', src, alt: `${shop.name} shop front` });
+  const failed = h('p', { class: 'muted', hidden: true }, 'The photo could not load. Check your connection and try again.');
+  img.addEventListener('error', () => {
+    img.hidden = true;
+    failed.hidden = false;
+  });
+  const dialog = h(
+    'dialog',
+    { class: 'photo-dialog', 'aria-label': `Photo of ${shop.name}` },
+    h('div', { class: 'photo-dialog-head' }, h('p', { class: 'photo-dialog-title' }, shop.name), close),
+    img,
+    failed,
+    shop.address ? h('p', { class: 'muted small-text' }, shop.address) : null,
+  );
+  const done = () => dialog.close();
+  close.addEventListener('click', done);
+  // A tap on the dimmed area outside the box lands on the dialog element itself.
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) done();
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    opener.focus();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+/**
+ * Where the shop is and what it looks like: the address (or the shop's name), then a
+ * Directions button if the shop added a Google Maps link and a See the shop button if it
+ * added a photo.
+ */
 function whereLine(shop: Shop): HTMLElement | null {
   const maps = mapsHref(shop.mapsUrl);
-  if (!shop.address && !maps) return null;
-  if (!shop.address && maps) {
-    // No address to show: the whole row is the link.
-    return h(
-      'li',
-      { class: 'where' },
-      h(
-        'a',
-        { class: 'where-link', href: maps, target: '_blank', rel: 'noopener noreferrer' },
-        icon('pin'),
-        h('span', { class: 'where-text' }, 'Get directions on Google Maps'),
-        icon('directions', 20),
-      ),
-    );
+  const photo = photoSrc(shop.photoUrl);
+  if (!shop.address && !maps && !photo) return null;
+
+  let seeShop: HTMLButtonElement | null = null;
+  if (photo) {
+    const button = h('button', { class: 'button small tint', type: 'button' }, icon('image', 18), 'See the shop');
+    button.addEventListener('click', () => openShopPhoto(shop, photo, button));
+    seeShop = button;
   }
   return h(
     'li',
     { class: 'where' },
     icon('pin'),
-    h('span', { class: 'where-text' }, shop.address),
-    maps
-      ? h(
-          'a',
-          { class: 'button small tint directions', href: maps, target: '_blank', rel: 'noopener noreferrer' },
-          icon('directions', 18),
-          'Directions',
-        )
-      : null,
+    h(
+      'div',
+      { class: 'where-body' },
+      h('span', { class: 'where-text' }, shop.address || shop.name),
+      maps || seeShop
+        ? h(
+            'div',
+            { class: 'where-actions' },
+            maps
+              ? h(
+                  'a',
+                  { class: 'button small tint directions', href: maps, target: '_blank', rel: 'noopener noreferrer' },
+                  icon('directions', 18),
+                  'Directions',
+                )
+              : null,
+            seeShop,
+          )
+        : null,
+    ),
   );
 }
 
 function shopPhoto(shop: Shop, className: string): HTMLElement | null {
   const src = photoSrc(shop.photoUrl);
-  return src ? h('img', { class: className, src, alt: `${shop.name} shop front`, decoding: 'async' }) : null;
+  if (!src) return null;
+  const img = h('img', { class: className, src, alt: `${shop.name} shop front`, decoding: 'async' });
+  // A photo that fails to load is hidden rather than shown as a broken image.
+  img.addEventListener('error', () => img.remove());
+  return img;
 }
 
 function listView(shop: Shop, deals: Deal[], backend: Backend): HTMLElement {
