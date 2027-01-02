@@ -6,6 +6,8 @@ import { OtpFailed, type AuthBackend, type OtpChallenge, type Shop } from './typ
 
 export interface DemoShop extends Shop {
   ownerUid: string;
+  plan?: 'free' | 'pro';
+  planUntil?: number | null;
 }
 
 export interface DemoDeal {
@@ -17,6 +19,7 @@ export interface DemoDeal {
   status: 'live' | 'paused' | 'ended';
   startsAt: number;
   endsAt: number;
+  featuredUntil?: number | null;
   oneUsePerCustomer: boolean;
   maxRedemptions: number | null;
   unlockedCount: number;
@@ -56,7 +59,7 @@ export interface DemoState {
 }
 
 // Bumped when the sample data changes shape, so old browser copies are not reused.
-const KEY = 'chowk-demo-v2';
+const KEY = 'chowk-demo-v3';
 const DAY = 24 * 60 * 60 * 1000;
 
 export function demoUid(mobile: string): string {
@@ -84,7 +87,7 @@ function seed(now: number): DemoState {
   return {
     uid: null,
     shops: [
-      { code: 'MS2041', name: 'Meera Salon', category: 'Salon', pincode: '560102', address: '', ownerUid: demoUid(DEMO_OWNER_MOBILE) },
+      { code: 'MS2041', name: 'Meera Salon', category: 'Salon', pincode: '560102', address: '', ownerUid: demoUid(DEMO_OWNER_MOBILE), plan: 'pro', planUntil: now + 30 * DAY },
       { code: 'AB1007', name: 'Anand Bakery', category: 'Food', pincode: '560102', address: '', ownerUid: 'demo-owner-2' },
       { code: 'FB3300', name: 'Fresh Basket', category: 'Grocery', pincode: '560102', address: '', ownerUid: 'demo-owner-3' },
     ],
@@ -101,10 +104,13 @@ function seed(now: number): DemoState {
         ], 5),
         createdAt: now - 2 * DAY,
       },
-      deal('demo-ab1007', 'AB1007', 'Buy 1 kg cake, get 6 cupcakes free', 'Free cupcakes', [
-        'One offer per bill',
-        'Show the unlocked code before billing',
-      ], 1),
+      {
+        ...deal('demo-ab1007', 'AB1007', 'Buy 1 kg cake, get 6 cupcakes free', 'Free cupcakes', [
+          'One offer per bill',
+          'Show the unlocked code before billing',
+        ], 1),
+        featuredUntil: now + 2 * DAY,
+      },
     ],
     redemptions: [],
   };

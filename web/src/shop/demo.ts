@@ -5,7 +5,9 @@ import { parseMapsLink } from '../shopLinks';
 import { demoAuth, loadDemo, pause, updateDemo, type DemoDeal, type DemoState } from '../backend/demoStore';
 import {
   CATEGORIES,
+  FREE_OPEN_OFFERS,
   MAX_OPEN_OFFERS,
+  activePlan,
   ShopFailed,
   type Dashboard,
   type DealInput,
@@ -82,8 +84,14 @@ export function createDemoShopBackend(): ShopBackend {
       const notEnded = newestFirst.filter((d) => d.status !== 'ended');
       const ended = newestFirst.filter((d) => d.status === 'ended').slice(0, ENDED_OFFERS_SHOWN);
 
+      const plan = activePlan(shop.plan, shop.planUntil, now);
       return {
-        shop,
+        shop: {
+          ...shop,
+          plan,
+          planUntil: plan === 'pro' ? (shop.planUntil ?? null) : null,
+          maxOpenOffers: plan === 'pro' ? MAX_OPEN_OFFERS : FREE_OPEN_OFFERS,
+        },
         deals: [...notEnded, ...ended].map(detail),
         today: {
           unlocked: mine.filter((r) => r.createdAt >= dayStart).length,
@@ -142,7 +150,8 @@ export function createDemoShopBackend(): ShopBackend {
         checkDates(input.startsAt, input.endsAt, now);
 
         const open = state.deals.filter((d) => d.shopCode === shop.code && d.status !== 'ended' && d.endsAt >= now);
-        if (open.length >= MAX_OPEN_OFFERS) throw new ShopFailed('too-many-offers');
+        const pro = activePlan(shop.plan, shop.planUntil, now) === 'pro';
+        if (open.length >= (pro ? MAX_OPEN_OFFERS : FREE_OPEN_OFFERS)) throw new ShopFailed(pro ? 'too-many-offers' : 'plan-limit');
         state.deals.push({
           id,
           shopCode: shop.code,

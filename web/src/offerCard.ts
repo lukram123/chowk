@@ -1,5 +1,6 @@
 // The offer card used in the pincode feed and in a shop's list of offers.
-import { h } from './ui';
+import { t } from './i18n';
+import { h, icon } from './ui';
 
 export interface OfferCardContent {
   href: string;
@@ -14,12 +15,14 @@ export interface OfferCardContent {
   meta: string;
   /** Optional offer photo, already checked with photoSrc. Replaces the plain band. */
   photo?: string | null;
+  /** Marks a paid featured offer with a badge. */
+  featured?: boolean;
 }
 
 export function offerCard(content: OfferCardContent): HTMLElement {
   return h(
     'a',
-    { class: 'offer-card', href: content.href },
+    { class: content.featured ? 'offer-card featured' : 'offer-card', href: content.href },
     h(
       'div',
       { class: content.photo ? 'offer-band with-photo' : 'offer-band' },
@@ -30,6 +33,7 @@ export function offerCard(content: OfferCardContent): HTMLElement {
     h(
       'div',
       { class: 'offer-body' },
+      content.featured ? h('p', { class: 'featured-label' }, icon('star', 14), t('feed.featured')) : null,
       content.eyebrow ? h('p', { class: 'eyebrow' }, content.eyebrow) : null,
       h('h2', { class: 'offer-headline' }, content.headline),
       h('p', { class: 'muted small-text' }, content.meta),

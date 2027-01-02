@@ -44,6 +44,8 @@ export interface FeedItem {
   endsAt: number;
   createdAt: number;
   photoUrl?: string | null;
+  /** Shown first in the feed, with a badge, until this time (set by Chowk when a shop pays). */
+  featuredUntil?: number | null;
 }
 
 export interface Unlocked {
