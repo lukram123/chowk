@@ -1,5 +1,6 @@
 // What the offer has done so far, and extending, pausing or ending it.
 import { formatDay, formatRupees, fromIndiaDateInput, toIndiaDateInput } from '../format';
+import { t } from '../i18n';
 import { h, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
 import { dealPhase, extendedEnd, offerHash } from './deal';
@@ -17,10 +18,10 @@ export function resultsView(ctx: ShopContext, chosenId: string | null): View {
     return {
       el: shell(
         'home',
-        'Results',
+        t('shop.results'),
         shop.name,
-        h('p', { class: 'muted' }, 'We could not find this offer. Pick one from your offers on Home.'),
-        h('a', { class: 'button primary', href: '#home' }, 'Back to Home'),
+        h('p', { class: 'muted' }, t('results.notFound')),
+        h('a', { class: 'button primary', href: '#home' }, t('shop.backHome')),
       ),
     };
   }
@@ -41,7 +42,7 @@ export function resultsView(ctx: ShopContext, chosenId: string | null): View {
       setBusy(button, false);
       error.textContent =
         err instanceof ShopFailed && err.reason === 'invalid-input' && err.field === 'endsAt'
-          ? 'An offer can run for at most 3 months from its start. Pick an earlier date, or create a new offer.'
+          ? t('results.tooLong')
           : failureMessage(err);
     }
   }
@@ -55,7 +56,7 @@ export function resultsView(ctx: ShopContext, chosenId: string | null): View {
       'p',
       { class: 'muted' },
       phase === 'ended' || phase === 'expired'
-        ? `${formatDay(deal.startsAt)} to ${formatDay(deal.endsAt)}`
+        ? t('results.range', { from: formatDay(deal.startsAt), to: formatDay(deal.endsAt) })
         : endsLine(deal, now),
     ),
   );
@@ -63,26 +64,26 @@ export function resultsView(ctx: ShopContext, chosenId: string | null): View {
   const tiles = h(
     'div',
     { class: 'tiles two' },
-    tile('Codes unlocked', deal.unlockedCount),
-    tile('Offers redeemed', deal.usedCount),
-    tile('First-time customers', deal.firstVisitCount),
-    tile('Returning customers', deal.usedCount - deal.firstVisitCount),
+    tile(t('shop.tileUnlocked'), deal.unlockedCount),
+    tile(t('results.redeemed'), deal.usedCount),
+    tile(t('results.firstTime'), deal.firstVisitCount),
+    tile(t('results.returning'), deal.usedCount - deal.firstVisitCount),
   );
-  const bills = deal.billTotal > 0 ? h('p', { class: 'muted' }, `Bills recorded: ${formatRupees(deal.billTotal)}`) : null;
+  const bills = deal.billTotal > 0 ? h('p', { class: 'muted' }, t('results.bills', { amount: formatRupees(deal.billTotal) })) : null;
 
   if (phase === 'ended') {
     return {
-      el: shell('home', 'Results', shop.name, summary, tiles, bills, h('a', { class: 'button primary', href: '#offer' }, 'Create a new offer')),
+      el: shell('home', t('shop.results'), shop.name, summary, tiles, bills, h('a', { class: 'button primary', href: '#offer' }, t('offer.createNew'))),
     };
   }
 
   // Extend
   let newEnd = extendedEnd(currentEnd, now, 7);
   const newEndLine = h('p', { class: 'muted' }, '');
-  const picker = h('input', { id: 'extend-date', type: 'date', 'aria-label': 'New end date', hidden: true });
+  const picker = h('input', { id: 'extend-date', type: 'date', 'aria-label': t('results.newEndAria'), hidden: true });
   const choices: HTMLButtonElement[] = [];
   const showNewEnd = () => {
-    newEndLine.textContent = `New end date: ${formatDay(newEnd)}`;
+    newEndLine.textContent = t('results.newEnd', { date: formatDay(newEnd) });
   };
   const choice = (label: string, onPick: () => void): HTMLButtonElement => {
     const button = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false' }, label);
@@ -94,15 +95,15 @@ export function resultsView(ctx: ShopContext, chosenId: string | null): View {
     choices.push(button);
     return button;
   };
-  const oneWeek = choice('1 week', () => {
+  const oneWeek = choice(t('results.oneWeek'), () => {
     picker.hidden = true;
     newEnd = extendedEnd(currentEnd, now, 7);
   });
-  const twoWeeks = choice('2 weeks', () => {
+  const twoWeeks = choice(t('results.twoWeeks'), () => {
     picker.hidden = true;
     newEnd = extendedEnd(currentEnd, now, 14);
   });
-  const pick = choice('Pick date', () => {
+  const pick = choice(t('results.pickDate'), () => {
     picker.hidden = false;
     picker.value = toIndiaDateInput(newEnd);
     picker.focus();
@@ -115,10 +116,10 @@ export function resultsView(ctx: ShopContext, chosenId: string | null): View {
   oneWeek.setAttribute('aria-pressed', 'true');
   showNewEnd();
 
-  const extendButton = h('button', { class: 'button primary', type: 'button' }, 'Extend offer');
+  const extendButton = h('button', { class: 'button primary', type: 'button' }, t('results.extend'));
   extendButton.addEventListener('click', () => {
     if (newEnd <= Date.now()) {
-      error.textContent = 'Pick an end date from today onwards.';
+      error.textContent = t('results.pickFuture');
       return;
     }
     // Extending an offer whose date passed also brings a paused one back to live.
@@ -128,7 +129,7 @@ export function resultsView(ctx: ShopContext, chosenId: string | null): View {
   const extend = h(
     'section',
     { class: 'card' },
-    h('h2', { class: 'card-title' }, phase === 'expired' ? 'Run this offer again' : 'Keep this offer running'),
+    h('h2', { class: 'card-title' }, phase === 'expired' ? t('results.runAgain') : t('results.keepRunning')),
     h('div', { class: 'chips' }, oneWeek, twoWeeks, pick),
     picker,
     newEndLine,
@@ -136,12 +137,12 @@ export function resultsView(ctx: ShopContext, chosenId: string | null): View {
   );
 
   // End: asks for a second tap, since an ended offer cannot be restarted.
-  const endButton = h('button', { class: 'button secondary', type: 'button' }, 'End offer now');
+  const endButton = h('button', { class: 'button secondary', type: 'button' }, t('results.endNow'));
   let armed = false;
   endButton.addEventListener('click', () => {
     if (!armed) {
       armed = true;
-      endButton.textContent = 'Tap again to end it for good';
+      endButton.textContent = t('results.tapAgainEnd');
       return;
     }
     void apply(endButton, { status: 'ended' });
@@ -150,14 +151,14 @@ export function resultsView(ctx: ShopContext, chosenId: string | null): View {
   return {
     el: shell(
       'home',
-      'Results',
+      t('shop.results'),
       shop.name,
       summary,
       tiles,
       bills,
       extend,
       error,
-      h('div', { class: 'button-row two' }, h('a', { class: 'button secondary', href: phase === 'expired' ? '#offer' : offerHash('offer', deal.id) }, phase === 'expired' ? 'New offer' : 'Edit offer'), endButton),
+      h('div', { class: 'button-row two' }, h('a', { class: 'button secondary', href: phase === 'expired' ? '#offer' : offerHash('offer', deal.id) }, phase === 'expired' ? t('shop.tab.newOffer') : t('offer.editTitle')), endButton),
     ),
   };
 }

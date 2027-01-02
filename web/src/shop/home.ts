@@ -1,5 +1,6 @@
 // Home: the code-check shortcut, today's numbers, the shop's offers and today's redemptions.
 import { daysLeft, formatCode, formatDay, formatRupees, formatTime } from '../format';
+import { categoryLabel, t } from '../i18n';
 import { h, icon, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
 import { mapsHref, photoSrc } from '../shopLinks';
@@ -13,33 +14,34 @@ function tile(label: string, value: number): HTMLElement {
 export function phasePill(deal: ShopDealDetail, phase: DealPhase): HTMLElement {
   switch (phase) {
     case 'live':
-      return h('span', { class: 'status is-live' }, h('span', { class: 'dot' }), 'Live');
+      return h('span', { class: 'status is-live' }, h('span', { class: 'dot' }), t('shop.status.live'));
     case 'paused':
-      return h('span', { class: 'status' }, 'Paused');
+      return h('span', { class: 'status' }, t('shop.status.paused'));
     case 'scheduled':
-      return h('span', { class: 'status' }, `Starts ${formatDay(deal.startsAt)}`);
+      return h('span', { class: 'status' }, t('shop.status.starts', { date: formatDay(deal.startsAt) }));
     case 'expired':
-      return h('span', { class: 'status' }, `Ended ${formatDay(deal.endsAt)}`);
+      return h('span', { class: 'status' }, t('shop.status.endedOn', { date: formatDay(deal.endsAt) }));
     default:
-      return h('span', { class: 'status' }, 'Ended');
+      return h('span', { class: 'status' }, t('shop.status.ended'));
   }
 }
 
 export function endsLine(deal: ShopDealDetail, now: number): string {
   const days = daysLeft(deal.endsAt, now);
-  return `Ends ${formatDay(deal.endsAt)} · ${days === 1 ? 'last day' : `${days} days left`}`;
+  const date = formatDay(deal.endsAt);
+  return days === 1 ? t('shop.endsLastDay', { date }) : t('shop.endsDaysLeft', { date, days });
 }
 
 /** One running offer, with its own Results, Edit and Pause or Resume. */
 function runningCard(ctx: ShopContext, deal: ShopDealDetail, phase: DealPhase, now: number): HTMLElement {
   const error = h('p', { class: 'field-error', role: 'alert' });
   const actions: HTMLElement[] = [
-    h('a', { class: 'button small tint', href: offerHash('results', deal.id) }, 'Results'),
-    h('a', { class: 'button small secondary', href: offerHash('offer', deal.id) }, 'Edit'),
+    h('a', { class: 'button small tint', href: offerHash('results', deal.id) }, t('shop.results')),
+    h('a', { class: 'button small secondary', href: offerHash('offer', deal.id) }, t('shop.edit')),
   ];
   if (phase !== 'scheduled') {
     const next: DealStatus = phase === 'paused' ? 'live' : 'paused';
-    const toggle = h('button', { class: 'button small secondary', type: 'button' }, phase === 'paused' ? 'Resume' : 'Pause');
+    const toggle = h('button', { class: 'button small secondary', type: 'button' }, phase === 'paused' ? t('shop.resume') : t('shop.pause'));
     toggle.addEventListener('click', () => {
       void (async () => {
         error.textContent = '';
@@ -75,7 +77,7 @@ function endedRow(deal: ShopDealDetail, phase: DealPhase): HTMLElement {
     h(
       'a',
       { href: offerHash('results', deal.id), class: 'ended-link' },
-      phase === 'expired' ? `Ended ${formatDay(deal.endsAt)} · Extend` : `Ended ${formatDay(deal.endsAt)} · Results`,
+      phase === 'expired' ? t('shop.endedExtend', { date: formatDay(deal.endsAt) }) : t('shop.endedResults', { date: formatDay(deal.endsAt) }),
     ),
   );
 }
@@ -90,8 +92,8 @@ function offersSection(ctx: ShopContext): HTMLElement {
   const head = h(
     'div',
     { class: 'card-row' },
-    h('h2', { class: 'section-title' }, running.length > 1 ? `Your offers (${running.length})` : 'Your offers'),
-    full ? null : h('a', { class: 'button small tint inline', href: '#offer' }, icon('plus', 18), 'New offer'),
+    h('h2', { class: 'section-title' }, running.length > 1 ? t('shop.yourOffersCount', { count: running.length }) : t('shop.yourOffers')),
+    full ? null : h('a', { class: 'button small tint inline', href: '#offer' }, icon('plus', 18), t('shop.tab.newOffer')),
   );
 
   const body: Array<HTMLElement | null> = [];
@@ -100,23 +102,23 @@ function offersSection(ctx: ShopContext): HTMLElement {
       h(
         'section',
         { class: 'card' },
-        h('h2', { class: 'card-title' }, ended.length > 0 ? 'No offer running' : 'No offer yet'),
-        h('p', { class: 'muted' }, 'Create an offer. Customers can redeem it as soon as you publish.'),
-        h('a', { class: 'button primary', href: '#offer' }, 'Create an offer'),
+        h('h2', { class: 'card-title' }, ended.length > 0 ? t('shop.noOfferRunning') : t('shop.noOfferYet')),
+        h('p', { class: 'muted' }, t('shop.createLead')),
+        h('a', { class: 'button primary', href: '#offer' }, t('shop.createOffer')),
       ),
     );
   } else {
     body.push(...running.map(({ deal, phase }) => runningCard(ctx, deal, phase, now)));
   }
   if (full) {
-    body.push(h('p', { class: 'muted small-text' }, `You are running ${MAX_OPEN_OFFERS} offers, the most at once. End one to add another.`));
+    body.push(h('p', { class: 'muted small-text' }, t('shop.atLimit', { max: MAX_OPEN_OFFERS })));
   }
   if (ended.length > 0) {
     body.push(
       h(
         'details',
         { class: 'ended' },
-        h('summary', {}, `Ended offers (${ended.length})`),
+        h('summary', {}, t('shop.endedOffers', { count: ended.length })),
         h('ul', { class: 'rows' }, ...ended.map(({ deal, phase }) => endedRow(deal, phase))),
       ),
     );
@@ -127,7 +129,7 @@ function offersSection(ctx: ShopContext): HTMLElement {
 
 function missingDetails(ctx: ShopContext): string[] {
   const { shop } = ctx.dashboard;
-  return [photoSrc(shop.photoUrl) ? null : 'a photo', mapsHref(shop.mapsUrl) ? null : 'a Google Maps link'].filter(
+  return [photoSrc(shop.photoUrl) ? null : 'photo', mapsHref(shop.mapsUrl) ? null : 'map'].filter(
     (x): x is string => x !== null,
   );
 }
@@ -139,16 +141,16 @@ function detailsPrompt(ctx: ShopContext): HTMLElement | null {
   return h(
     'section',
     { class: 'card' },
-    h('h2', { class: 'card-title' }, 'Help customers find you'),
-    h('p', { class: 'muted' }, `Add ${missing.join(' and ')} to your shop's page. Optional, and takes a minute.`),
-    h('a', { class: 'button tint', href: '#details' }, 'Add shop details'),
+    h('h2', { class: 'card-title' }, t('shop.helpFind')),
+    h('p', { class: 'muted' }, missing.length === 2 ? t('shop.addBoth') : missing[0] === 'photo' ? t('shop.addPhoto') : t('shop.addMap')),
+    h('a', { class: 'button tint', href: '#details' }, t('shop.addDetails')),
   );
 }
 
 /** Once both are there, a quiet link to change them. */
 function detailsDone(ctx: ShopContext): HTMLElement | null {
   if (missingDetails(ctx).length > 0) return null;
-  return h('a', { class: 'link-button center', href: '#details' }, 'Shop photo and location');
+  return h('a', { class: 'link-button center', href: '#details' }, t('shop.photoAndLocation'));
 }
 
 export function homeView(ctx: ShopContext): View {
@@ -175,39 +177,39 @@ export function homeView(ctx: ShopContext): View {
               h(
                 'span',
                 { class: 'muted' },
-                [formatTime(r.usedAt), r.firstVisit ? 'First visit' : 'Returning', r.billAmount ? formatRupees(r.billAmount) : null]
+                [formatTime(r.usedAt), r.firstVisit ? t('shop.firstVisit') : t('shop.returning'), r.billAmount ? formatRupees(r.billAmount) : null]
                   .filter(Boolean)
                   .join(' · '),
               ),
             ),
           ),
         )
-      : h('p', { class: 'muted' }, 'No codes used yet today.');
+      : h('p', { class: 'muted' }, t('shop.noCodesToday'));
 
-  const signOut = h('button', { class: 'link-button center', type: 'button' }, 'Sign out');
+  const signOut = h('button', { class: 'link-button center', type: 'button' }, t('me.signOut'));
   signOut.addEventListener('click', () => void ctx.signOut());
 
   return {
     el: shell(
       'home',
       shop.name,
-      `${shop.category} · ${shop.pincode}`,
-      h('a', { class: 'button primary', href: '#check' }, icon('check', 22, 2.5), 'Check a customer\'s code'),
+      `${categoryLabel(shop.category)} · ${shop.pincode}`,
+      h('a', { class: 'button primary', href: '#check' }, icon('check', 22, 2.5), t('shop.checkCustomerCode')),
       h(
         'section',
         { class: 'block' },
-        h('h2', { class: 'section-title' }, 'Today'),
+        h('h2', { class: 'section-title' }, t('shop.today')),
         h(
           'div',
           { class: 'tiles three' },
-          tile('Codes unlocked', today.unlocked),
-          tile('Redeemed', today.used),
-          tile('First visits', today.firstVisits),
+          tile(t('shop.tileUnlocked'), today.unlocked),
+          tile(t('shop.tileRedeemed'), today.used),
+          tile(t('shop.tileFirst'), today.firstVisits),
         ),
       ),
       offersSection(ctx),
       detailsPrompt(ctx),
-      h('section', { class: 'block' }, h('h2', { class: 'section-title' }, 'Today\'s redemptions'), redemptions),
+      h('section', { class: 'block' }, h('h2', { class: 'section-title' }, t('shop.todaysRedemptions')), redemptions),
       detailsDone(ctx),
       signOut,
     ),

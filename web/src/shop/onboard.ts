@@ -1,15 +1,21 @@
 // Before the dashboard: signing in, and listing the shop the first time.
 import { otpForm } from '../otpForm';
-import { h, lockup, setBusy } from '../ui';
+import { categoryLabel, t, type MessageKey } from '../i18n';
+import { h, langToggle, lockup, setBusy } from '../ui';
 import { failureMessage, type View } from './shell';
 import { CATEGORIES, ShopFailed, type ShopBackend } from './types';
 
 function head(): HTMLElement {
-  return h('header', { class: 'topbar' }, lockup(), h('span', { class: 'pill small' }, 'For shops'));
+  return h(
+    'header',
+    { class: 'topbar' },
+    lockup(),
+    h('div', { class: 'topbar-end' }, h('span', { class: 'pill small' }, t('shop.forShops')), langToggle()),
+  );
 }
 
 export function signInView(backend: ShopBackend, onSignedIn: () => Promise<void>): View {
-  const form = otpForm(backend, { submitLabel: 'Verify and continue', onVerified: onSignedIn });
+  const form = otpForm(backend, { submitLabel: t('shop.verifyContinue'), onVerified: onSignedIn });
   return {
     el: h(
       'div',
@@ -21,8 +27,8 @@ export function signInView(backend: ShopBackend, onSignedIn: () => Promise<void>
         h(
           'div',
           { class: 'headline' },
-          h('h1', {}, 'Sign in to your shop'),
-          h('p', { class: 'lead' }, 'Use the shop owner\'s mobile number. New here? You can list your shop after this step.'),
+          h('h1', {}, t('shop.signInTitle')),
+          h('p', { class: 'lead' }, t('shop.signInLead')),
         ),
         form.el,
       ),
@@ -31,11 +37,11 @@ export function signInView(backend: ShopBackend, onSignedIn: () => Promise<void>
   };
 }
 
-const FIELD_MESSAGES: Record<string, string> = {
-  name: 'Enter the shop name, 2 to 60 characters.',
-  category: 'Choose a category.',
-  pincode: 'Enter the 6-digit pincode.',
-  address: 'Enter the shop address, so customers can find you.',
+const FIELD_MESSAGES: Record<string, MessageKey> = {
+  name: 'shop.reg.nameErr',
+  category: 'shop.reg.categoryErr',
+  pincode: 'shop.reg.pincodeErr',
+  address: 'shop.reg.addressErr',
 };
 
 export function registerView(
@@ -46,30 +52,31 @@ export function registerView(
   const category = h(
     'select',
     { id: 'shop-category' },
-    h('option', { value: '' }, 'Choose one'),
-    ...CATEGORIES.map((c) => h('option', { value: c }, c)),
+    h('option', { value: '' }, t('shop.reg.chooseOne')),
+    ...CATEGORIES.map((c) => h('option', { value: c }, categoryLabel(c))),
   );
   const pincode = h('input', { id: 'shop-pincode', type: 'text', inputmode: 'numeric', maxlength: 6, autocomplete: 'postal-code' });
   const address = h('input', { id: 'shop-address', type: 'text', autocomplete: 'street-address', maxlength: 160 });
   const error = h('p', { class: 'field-error', role: 'alert' });
-  const submit = h('button', { class: 'button primary', type: 'submit' }, 'List my shop');
+  const submit = h('button', { class: 'button primary', type: 'submit' }, t('shop.reg.submit'));
   const fields: Record<string, HTMLElement> = { name, category, pincode, address };
 
   function fail(field: string): void {
-    error.textContent = FIELD_MESSAGES[field] ?? 'Check the details and try again.';
+    const key = FIELD_MESSAGES[field];
+    error.textContent = key ? t(key) : t('shop.checkDetails');
     fields[field]?.focus();
   }
 
   const form = h(
     'form',
     { class: 'form', novalidate: true },
-    h('label', { for: 'shop-name' }, 'Shop name'),
+    h('label', { for: 'shop-name' }, t('shop.reg.name')),
     name,
-    h('label', { for: 'shop-category' }, 'Category'),
+    h('label', { for: 'shop-category' }, t('shop.reg.category')),
     category,
-    h('label', { for: 'shop-pincode' }, 'Pincode'),
+    h('label', { for: 'shop-pincode' }, t('shop.reg.pincode')),
     pincode,
-    h('label', { for: 'shop-address' }, 'Shop address'),
+    h('label', { for: 'shop-address' }, t('shop.reg.address')),
     address,
     error,
     submit,
@@ -89,7 +96,7 @@ export function registerView(
       if (!/^[1-9]\d{5}$/.test(input.pincode)) return fail('pincode');
       if (input.address.length < 5) return fail('address');
 
-      setBusy(submit, true, 'Listing…');
+      setBusy(submit, true, t('shop.reg.listing'));
       try {
         await backend.registerShop(input);
       } catch (err) {
@@ -103,7 +110,7 @@ export function registerView(
     })();
   });
 
-  const signOut = h('button', { class: 'link-button center', type: 'button' }, 'Not your number? Sign out');
+  const signOut = h('button', { class: 'link-button center', type: 'button' }, t('shop.reg.notYou'));
   signOut.addEventListener('click', handlers.onSignOut);
 
   return {
@@ -117,8 +124,8 @@ export function registerView(
         h(
           'div',
           { class: 'headline' },
-          h('h1', {}, 'List your shop'),
-          h('p', { class: 'lead' }, 'This is what customers see with your offer.'),
+          h('h1', {}, t('shop.reg.title')),
+          h('p', { class: 'lead' }, t('shop.reg.lead')),
         ),
         form,
         signOut,

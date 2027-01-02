@@ -6,6 +6,7 @@ import { parsePincode } from './feed';
 import { mountFeedPage } from './feedPage';
 import { normalizeShopCode } from './format';
 import { mountHomePage } from './homePage';
+import { applyDocumentLang, t } from './i18n';
 import { mountMePage } from './mePage';
 import { mountRedeemPage } from './redeemPage';
 import { h, messageView } from './ui';
@@ -43,11 +44,11 @@ async function start(root: HTMLElement): Promise<void> {
     const backend = await loadShopBackend();
     if (!backend) return notSetUp(root);
     // The shop app is for owners only; keep it out of search results.
-    document.title = 'Chowk for shops';
+    document.title = t('main.shopTitle');
     document.head.append(h('meta', { name: 'robots', content: 'noindex' }));
     const owner = `${DEMO_OWNER_MOBILE.slice(0, 5)} ${DEMO_OWNER_MOBILE.slice(5)}`;
     const note = backend.isDemo
-      ? `Demo data. Sign in with ${owner} to open the sample shop, or any other number to list a new one. Verification code ${DEMO_OTP}.`
+      ? t('main.demoShop', { owner, otp: DEMO_OTP })
       : null;
     mountShopApp(frame(root, note), backend);
     return;
@@ -56,7 +57,7 @@ async function start(root: HTMLElement): Promise<void> {
   const backend = await loadBackend();
   if (!backend) return notSetUp(root);
   const note = backend.isDemo
-    ? `Demo data: codes are not real. Shop codes MS2041, AB1007, FB3300. Verification code ${DEMO_OTP}.`
+    ? t('main.demoCustomer', { otp: DEMO_OTP })
     : null;
   const page = frame(root, note);
 
@@ -78,14 +79,15 @@ async function start(root: HTMLElement): Promise<void> {
   }
 }
 
+applyDocumentLang();
 const root = document.getElementById('root');
 if (root) {
   start(root).catch(() => {
     root.replaceChildren(
       messageView({
-        title: 'We could not load Chowk',
-        body: 'Check your connection and try again.',
-        action: { label: 'Try again', run: () => window.location.reload() },
+        title: t('main.loadFailed'),
+        body: t('common.checkConnection'),
+        action: { label: t('common.tryAgain'), run: () => window.location.reload() },
       }),
     );
   });

@@ -4,6 +4,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { config, type FirebaseConfig } from '../config';
 import { OtpFailed, type AuthBackend, type OtpFailure } from './types';
+import { lang } from '../i18n';
 
 export interface FirebaseHandle extends AuthBackend {
   readonly app: FirebaseApp;
@@ -39,6 +40,8 @@ export function firebaseHandle(firebaseConfig: FirebaseConfig, functionsRegion: 
   const loadAuth = async () => {
     const authModule = await import('firebase/auth');
     const auth = authModule.getAuth(app);
+    // The sign-in SMS is sent in the language the page is shown in.
+    auth.languageCode = lang();
     if (config.emulators && !authConnected) {
       authConnected = true;
       authModule.connectAuthEmulator(auth, `http://${config.emulators.host}:9099`, { disableWarnings: true });

@@ -1,6 +1,8 @@
 // Small DOM helpers shared by the pages. No framework: this page has to open
 // fast on a phone at a shop counter, and it is only a handful of screens.
 
+import { lang, switchLang, t } from './i18n';
+
 type Child = Node | string | null | undefined | false;
 type AttrValue = string | number | boolean | undefined | ((event: Event) => void);
 
@@ -77,12 +79,12 @@ export function logoMark(size: number, pin = '#0A3A8C', square = '#7CC4FF'): SVG
   return svg;
 }
 
-export function lockup(href = '/', label = 'Chowk home'): HTMLElement {
+export function lockup(href = '/', label = t('common.home')): HTMLElement {
   return h('a', { class: 'lockup', href, 'aria-label': label }, logoMark(28), h('span', {}, 'Chowk'));
 }
 
 /** Disables a button and swaps its label while work is in progress. */
-export function setBusy(button: HTMLButtonElement, busy: boolean, busyLabel = 'Please wait…'): void {
+export function setBusy(button: HTMLButtonElement, busy: boolean, busyLabel = t('common.wait')): void {
   if (busy) {
     if (!button.disabled) button.dataset.label = button.textContent ?? '';
     button.textContent = busyLabel;
@@ -113,7 +115,7 @@ export function messageView(message: { title: string; body: string; action?: Mes
   return h(
     'div',
     { class: 'screen' },
-    h('header', { class: 'topbar' }, lockup()),
+    h('header', { class: 'topbar' }, lockup(), langToggle()),
     h(
       'main',
       { class: 'content message' },
@@ -124,7 +126,17 @@ export function messageView(message: { title: string; body: string; action?: Mes
   );
 }
 
-export function loadingView(message = 'Loading the offer…'): HTMLElement {
+/** Switches between English and Kannada. Its label is the other language, written in that language. */
+export function langToggle(): HTMLButtonElement {
+  const next = lang() === 'kn' ? 'en' : 'kn';
+  return h(
+    'button',
+    { class: 'lang-toggle', type: 'button', lang: next, 'aria-label': t('lang.switch'), onclick: () => switchLang(next) },
+    t('lang.other'),
+  );
+}
+
+export function loadingView(message = t('common.loadingOffer')): HTMLElement {
   return h(
     'div',
     { class: 'screen' },

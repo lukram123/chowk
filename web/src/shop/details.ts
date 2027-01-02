@@ -1,20 +1,21 @@
 // Shop details (#details): an optional photo of the shop and an optional Google Maps link.
 // Both show on the shop's page that customers open from the QR or the feed.
 import { mapsHref, mapsLinkForPoint, photoSrc } from '../shopLinks';
+import { t } from '../i18n';
 import { h, icon, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
 import { PhotoUnreadable, shrinkPhoto } from './photo';
 import { ShopFailed } from './types';
 
 function photoMessage(err: unknown): string {
-  if (err instanceof PhotoUnreadable) return 'That file is not a photo we can use. Pick a JPEG or PNG photo.';
-  if (err instanceof ShopFailed && err.reason === 'invalid-input') return 'That photo could not be used. Try another one.';
+  if (err instanceof PhotoUnreadable) return t('photo.notUsable');
+  if (err instanceof ShopFailed && err.reason === 'invalid-input') return t('details.photoTryAnother');
   return failureMessage(err);
 }
 
 function mapsMessage(err: unknown): string {
   if (err instanceof ShopFailed && err.reason === 'invalid-input') {
-    return 'That is not a Google Maps link. In Google Maps, open your shop, tap Share, then Copy link, and paste it here.';
+    return t('details.notMaps');
   }
   return failureMessage(err);
 }
@@ -22,11 +23,11 @@ function mapsMessage(err: unknown): string {
 function locationMessage(err: GeolocationPositionError): string {
   switch (err.code) {
     case err.PERMISSION_DENIED:
-      return 'Your phone did not share its location. Allow location for this site, or paste a Google Maps link instead.';
+      return t('details.locDenied');
     case err.TIMEOUT:
-      return 'Finding your location took too long. Try again near a window, or paste a Google Maps link.';
+      return t('details.locTimeout');
     default:
-      return 'Your location could not be found. Paste a Google Maps link instead.';
+      return t('details.locFailed');
   }
 }
 
@@ -37,8 +38,8 @@ function photoSection(ctx: ShopContext): HTMLElement {
   const status = h('p', { class: 'help', role: 'status' });
 
   const preview = current
-    ? h('img', { class: 'shop-photo', src: current, alt: `Photo of ${shop.name}` })
-    : h('div', { class: 'shop-photo empty' }, icon('camera', 32), h('span', {}, 'No photo yet'));
+    ? h('img', { class: 'shop-photo', src: current, alt: t('shopPage.photoOf', { shop: shop.name }) })
+    : h('div', { class: 'shop-photo empty' }, icon('camera', 32), h('span', {}, t('details.noPhotoYet')));
 
   // A real file input behind a label, so it works with a keyboard and screen readers too.
   const input = h('input', { id: 'shop-photo-input', class: 'visually-hidden', type: 'file', accept: 'image/*' });
@@ -46,7 +47,7 @@ function photoSection(ctx: ShopContext): HTMLElement {
     'label',
     { for: 'shop-photo-input', class: 'button secondary' },
     icon('camera', 20),
-    current ? 'Change photo' : 'Add a photo',
+    current ? t('photo.change') : t('photo.add'),
   );
 
   input.addEventListener('change', () => {
@@ -55,7 +56,7 @@ function photoSection(ctx: ShopContext): HTMLElement {
     if (!file) return;
     void (async () => {
       error.textContent = '';
-      status.textContent = 'Uploading your photo…';
+      status.textContent = t('details.uploading');
       pick.classList.add('busy');
       try {
         const jpeg = await shrinkPhoto(file);
@@ -72,16 +73,16 @@ function photoSection(ctx: ShopContext): HTMLElement {
   let remove: HTMLButtonElement | null = null;
   if (current) {
     let armed = false;
-    const button = h('button', { class: 'link-button', type: 'button' }, 'Remove photo');
+    const button = h('button', { class: 'link-button', type: 'button' }, t('photo.remove'));
     button.addEventListener('click', () => {
       if (!armed) {
         armed = true;
-        button.textContent = 'Tap again to remove the photo';
+        button.textContent = t('details.tapRemovePhoto');
         return;
       }
       void (async () => {
         error.textContent = '';
-        setBusy(button, true, 'Removing…');
+        setBusy(button, true, t('details.removing'));
         try {
           await ctx.backend.setShopPhoto(null);
           await ctx.reload();
@@ -97,8 +98,8 @@ function photoSection(ctx: ShopContext): HTMLElement {
   return h(
     'section',
     { class: 'card' },
-    h('h2', { class: 'card-title' }, 'Shop photo'),
-    h('p', { class: 'muted' }, 'Shown at the top of your shop\'s page. A clear photo of your shop front helps customers find you.'),
+    h('h2', { class: 'card-title' }, t('details.shopPhoto')),
+    h('p', { class: 'muted' }, t('details.shopPhotoHelp')),
     preview,
     input,
     pick,
@@ -136,32 +137,32 @@ function mapsSection(ctx: ShopContext): HTMLElement {
     }
   }
 
-  const saveButton = h('button', { class: 'button primary', type: 'submit' }, 'Save link');
+  const saveButton = h('button', { class: 'button primary', type: 'submit' }, t('details.saveLink'));
   const form = h(
     'form',
     { class: 'form', novalidate: true },
-    h('label', { for: 'shop-maps' }, 'Google Maps link'),
+    h('label', { for: 'shop-maps' }, t('details.mapsLabel')),
     field,
-    h('p', { id: 'shop-maps-help', class: 'help' }, 'In Google Maps, find your shop, tap Share, then Copy link, and paste it here.'),
+    h('p', { id: 'shop-maps-help', class: 'help' }, t('details.mapsHelp')),
     error,
     saveButton,
   );
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    void save(saveButton, field.value, 'Saving…');
+    void save(saveButton, field.value, t('me.saving'));
   });
 
-  const here = h('button', { class: 'button secondary', type: 'button' }, icon('locate', 20), 'Use my current location');
+  const here = h('button', { class: 'button secondary', type: 'button' }, icon('locate', 20), t('details.useLocation'));
   here.addEventListener('click', () => {
     error.textContent = '';
     if (!('geolocation' in navigator)) {
-      error.textContent = 'This phone cannot share its location here. Paste a Google Maps link instead.';
+      error.textContent = t('details.noGeo');
       return;
     }
-    setBusy(here, true, 'Finding you…');
+    setBusy(here, true, t('details.finding'));
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        void save(here, mapsLinkForPoint(position.coords.latitude, position.coords.longitude), 'Saving…');
+        void save(here, mapsLinkForPoint(position.coords.latitude, position.coords.longitude), t('me.saving'));
       },
       (err) => {
         setBusy(here, false);
@@ -174,20 +175,20 @@ function mapsSection(ctx: ShopContext): HTMLElement {
   let saved: HTMLElement | null = null;
   if (current) {
     let armed = false;
-    const remove = h('button', { class: 'link-button', type: 'button' }, 'Remove link');
+    const remove = h('button', { class: 'link-button', type: 'button' }, t('details.removeLink'));
     remove.addEventListener('click', () => {
       if (!armed) {
         armed = true;
-        remove.textContent = 'Tap again to remove the link';
+        remove.textContent = t('details.tapRemoveLink');
         return;
       }
-      void save(remove, '', 'Removing…');
+      void save(remove, '', t('details.removing'));
     });
     saved = h(
       'div',
       { class: 'saved-link' },
-      h('p', { class: 'muted' }, 'Customers see a Directions button on your shop\'s page.'),
-      h('a', { class: 'button secondary', href: current, target: '_blank', rel: 'noopener noreferrer' }, 'Check it in Google Maps'),
+      h('p', { class: 'muted' }, t('details.customersSee')),
+      h('a', { class: 'button secondary', href: current, target: '_blank', rel: 'noopener noreferrer' }, t('details.checkInMaps')),
       remove,
     );
   }
@@ -195,8 +196,8 @@ function mapsSection(ctx: ShopContext): HTMLElement {
   return h(
     'section',
     { class: 'card' },
-    h('h2', { class: 'card-title' }, 'Location on Google Maps'),
-    h('p', { class: 'muted' }, 'Standing in your shop? Use your current location. Or paste your shop\'s Google Maps link.'),
+    h('h2', { class: 'card-title' }, t('details.locationTitle')),
+    h('p', { class: 'muted' }, t('details.locationLead')),
     here,
     form,
     saved,
@@ -207,12 +208,12 @@ export function detailsView(ctx: ShopContext): View {
   return {
     el: shell(
       'home',
-      'Shop details',
+      t('details.title'),
       ctx.dashboard.shop.name,
-      h('p', { class: 'muted' }, 'Both are optional. Add them to help new customers find your shop.'),
+      h('p', { class: 'muted' }, t('details.lead')),
       photoSection(ctx),
       mapsSection(ctx),
-      h('a', { class: 'button secondary', href: '#home' }, 'Back to Home'),
+      h('a', { class: 'button secondary', href: '#home' }, t('shop.backHome')),
     ),
   };
 }

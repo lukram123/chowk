@@ -1,6 +1,7 @@
 // Chowk for shops: the app a shop owner uses at /shop. Signs in by mobile number,
 // then moves between a few screens with the bottom bar; the address hash keeps
 // the phone's back button working.
+import { t } from '../i18n';
 import { loadingView, messageView } from '../ui';
 import { checkView } from './check';
 import { homeView } from './home';
@@ -99,9 +100,9 @@ export function mountShopApp(root: HTMLElement, backend: ShopBackend): void {
       } else {
         show({
           el: messageView({
-            title: 'We could not load your shop',
-            body: 'Check your connection and try again.',
-            action: { label: 'Try again', run: () => void load(hash) },
+            title: t('shop.loadFailed'),
+            body: t('common.checkConnection'),
+            action: { label: t('common.tryAgain'), run: () => void load(hash) },
           }),
         });
       }
@@ -114,7 +115,7 @@ export function mountShopApp(root: HTMLElement, backend: ShopBackend): void {
   window.addEventListener('hashchange', route);
 
   void (async () => {
-    show({ el: loadingView('Opening your shop…') });
+    show({ el: loadingView(t('shop.opening')) });
     let signedIn = false;
     try {
       signedIn = await backend.isSignedIn();

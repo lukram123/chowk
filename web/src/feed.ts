@@ -1,6 +1,7 @@
 // Pure helpers for the pincode feed.
 import type { FeedItem } from './backend/types';
 import { formatDay, toIndiaDateInput } from './format';
+import { categoryLabel, t } from './i18n';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,7 +26,7 @@ export function filterFeed(items: FeedItem[], category: string | null, search: s
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   return items.filter((item) => {
     if (category !== null && item.category !== category) return false;
-    const haystack = `${item.shopName} ${item.headline} ${item.category} ${item.tag}`.toLowerCase();
+    const haystack = `${item.shopName} ${item.headline} ${item.category} ${categoryLabel(item.category)} ${item.tag}`.toLowerCase();
     return words.every((word) => haystack.includes(word));
   });
 }
@@ -33,7 +34,7 @@ export function filterFeed(items: FeedItem[], category: string | null, search: s
 /** "Ends today", "Ends tomorrow" or "Valid till 12 Oct", by the calendar day in India. */
 export function endsLabel(endsAt: number, now: number): string {
   const end = toIndiaDateInput(endsAt);
-  if (end === toIndiaDateInput(now)) return 'Ends today';
-  if (end === toIndiaDateInput(now + DAY)) return 'Ends tomorrow';
-  return `Valid till ${formatDay(endsAt)}`;
+  if (end === toIndiaDateInput(now)) return t('feed.endsToday');
+  if (end === toIndiaDateInput(now + DAY)) return t('feed.endsTomorrow');
+  return t('feed.validTill', { date: formatDay(endsAt) });
 }
