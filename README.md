@@ -171,8 +171,17 @@ All times are epoch milliseconds. "Today" on the dashboard is the day in India.
 
 ```sh
 (cd functions && npm test)   # redemption and shop rules
+(cd functions && npm run test:rules)   # Firestore and Storage security rules, in the emulators
 (cd web && npm test)         # formatting, feed filtering, offer state, QR encoder
 ```
+
+`npm run test:rules` starts the Firestore and Storage emulators (needs the Firebase CLI and
+Java, as for `npm run emulators`), runs `functions/rules/*.test.ts` with
+`@firebase/rules-unit-testing`, and stops them. It checks that anyone can read shops and live
+deals, that no client can write anything, that a signed-in customer can read only their own
+`users/<uid>` document and redemptions, that wish lists are readable by no client, and that
+Storage refuses every client read, list and write. Run it after any change to
+`firestore.rules` or `storage.rules`.
 
 ## Before a public launch
 

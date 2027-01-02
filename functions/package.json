@@ -10,6 +10,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/*.test.ts",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-chowk \"tsx --test rules/*.test.ts\"",
     "seed": "npm run build && node lib/seed.js",
     "emulators": "npm run build && firebase emulators:start --project demo-chowk",
     "seed:emulator": "npm run build && FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-chowk node lib/seed.js"
@@ -19,6 +20,8 @@
     "firebase-functions": "^6.0.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.0",
+    "firebase": "^11.0.0",
     "@types/node": "^22.0.0",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"

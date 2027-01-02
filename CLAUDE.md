@@ -74,6 +74,9 @@ The mark is a map pin holding a QR corner square (`logoMark` in `web/src/ui.ts`)
   `functions/src/shop.ts`) so they can be unit tested without Firebase. `functions/src/index.ts`
   only wires them to Firestore.
 - Tests use Node's built-in runner through tsx: `npm test` in `web/` and `functions/`.
+  Security rules tests are in `functions/rules/` and run in the emulators with
+  `npm run test:rules` in `functions/` (passing on the owner's laptop, January 2027); extend
+  them with every rules change.
 - End-to-end testing against the Firebase emulators: `npm run emulators` in `functions/` and
   `npm run dev:emulator` in `web/` (reads `web/.env.emulator`, stand-in project `demo-chowk`).
   The Storage emulator (port 9199) holds shop photos.
@@ -123,8 +126,8 @@ never been run:
   firebase-functions (they type-check only against stand-in types),
 - the emulator setup (`npm run emulators`, `npm run dev:emulator`) and the emulator connections in
   `firebaseApp.ts` and `firebase.ts`,
-- `functions/src/index.ts`'s Cloud Storage calls (`photoStore`) and `storage.rules`,
-- `firestore.rules` and the two composite indexes in `firestore.indexes.json` against the
+- `functions/src/index.ts`'s Cloud Storage calls (`photoStore`),
+- the two composite indexes in `firestore.indexes.json` against the
   emulator or a real project. The dashboard's "today" queries need those indexes.
 
 Run those first in any session that has package access, fix what breaks, commit the lockfiles,

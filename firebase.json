@@ -14,7 +14,8 @@
         "node_modules",
         ".git",
         "*.log",
-        "src/**/*.test.ts"
+        "src/**/*.test.ts",
+        "rules/**"
       ],
       "predeploy": [
         "npm --prefix \"$RESOURCE_DIR\" run build"
