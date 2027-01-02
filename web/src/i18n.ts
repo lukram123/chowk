@@ -1,13 +1,27 @@
-// English and Kannada. Every fixed piece of text on screen comes from t(); text people type
+// English, Kannada and Tamil. Every fixed piece of text on screen comes from t(); text people type
 // (shop names, offers, addresses) is shown as typed.
 //
-// The choice is kept on the phone. Without a saved choice, a phone set to Kannada starts in
-// Kannada and everything else starts in English. Switching reloads the page, so every screen is
+// The choice is kept on the phone. Without a saved choice, a phone set to Kannada or Tamil
+// starts in that language and everything else starts in English. Switching reloads the page, so every screen is
 // built again in the new language.
 import { en, type MessageKey } from './messages/en';
 import { kn } from './messages/kn';
+import { ta } from './messages/ta';
 
-export type Lang = 'en' | 'kn';
+export type Lang = 'en' | 'kn' | 'ta';
+
+/** The languages offered, each named in its own script. */
+export const LANGUAGES: ReadonlyArray<{ code: Lang; name: string }> = [
+  { code: 'en', name: 'English' },
+  { code: 'kn', name: 'ಕನ್ನಡ' },
+  { code: 'ta', name: 'தமிழ்' },
+];
+
+const DICTIONARIES: Record<Lang, Record<MessageKey, string>> = { en, kn, ta };
+
+function isLang(value: unknown): value is Lang {
+  return value === 'en' || value === 'kn' || value === 'ta';
+}
 export type { MessageKey };
 
 const STORAGE_KEY = 'chowk-lang';
@@ -16,12 +30,15 @@ let current: Lang | null = null;
 function detect(): Lang {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === 'en' || saved === 'kn') return saved;
+    if (isLang(saved)) return saved;
   } catch {
     // Private mode: fall through to the phone's language.
   }
   try {
-    if (navigator.languages?.some((l) => l.toLowerCase().startsWith('kn'))) return 'kn';
+    for (const l of navigator.languages ?? []) {
+      const code = l.toLowerCase().slice(0, 2);
+      if (code === 'kn' || code === 'ta') return code;
+    }
   } catch {
     // No navigator (tests).
   }
@@ -41,7 +58,7 @@ export function setLangForTests(value: Lang): void {
 
 /** Text for `key` in the current language, with {name} placeholders filled from `vars`. */
 export function t(key: MessageKey, vars?: Record<string, string | number>): string {
-  const text: string = (lang() === 'kn' ? kn : en)[key] ?? en[key];
+  const text: string = DICTIONARIES[lang()][key] ?? en[key];
   if (!vars) return text;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
 }
@@ -59,12 +76,12 @@ export function switchLang(value: Lang): void {
 
 /** Marks the page's language so screen readers and fonts pick the right one. */
 export function applyDocumentLang(): void {
-  document.documentElement.lang = lang() === 'kn' ? 'kn' : 'en-IN';
+  document.documentElement.lang = lang() === 'en' ? 'en-IN' : lang();
 }
 
 /** Locale for dates and times. */
 export function locale(): string {
-  return lang() === 'kn' ? 'kn-IN' : 'en-IN';
+  return `${lang()}-IN`;
 }
 
 const CATEGORY_KEYS: Record<string, MessageKey> = {

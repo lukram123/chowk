@@ -1,7 +1,7 @@
 // Small DOM helpers shared by the pages. No framework: this page has to open
 // fast on a phone at a shop counter, and it is only a handful of screens.
 
-import { lang, switchLang, t } from './i18n';
+import { LANGUAGES, lang, switchLang, t } from './i18n';
 
 type Child = Node | string | null | undefined | false;
 type AttrValue = string | number | boolean | undefined | ((event: Event) => void);
@@ -126,14 +126,18 @@ export function messageView(message: { title: string; body: string; action?: Mes
   );
 }
 
-/** Switches between English and Kannada. Its label is the other language, written in that language. */
-export function langToggle(): HTMLButtonElement {
-  const next = lang() === 'kn' ? 'en' : 'kn';
-  return h(
-    'button',
-    { class: 'lang-toggle', type: 'button', lang: next, 'aria-label': t('lang.switch'), onclick: () => switchLang(next) },
-    t('lang.other'),
+/** Picks the language: English, Kannada or Tamil, each named in its own script. */
+export function langToggle(): HTMLSelectElement {
+  const select = h(
+    'select',
+    { class: 'lang-select', 'aria-label': t('lang.label') },
+    ...LANGUAGES.map(({ code, name }) => h('option', { value: code, lang: code, selected: code === lang() }, name)),
   );
+  select.addEventListener('change', () => {
+    const picked = LANGUAGES.find((l) => l.code === select.value);
+    if (picked && picked.code !== lang()) switchLang(picked.code);
+  });
+  return select;
 }
 
 export function loadingView(message = t('common.loadingOffer')): HTMLElement {
