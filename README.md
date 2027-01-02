@@ -175,6 +175,11 @@ All times are epoch milliseconds. "Today" on the dashboard is the day in India.
 (cd web && npm test)         # formatting, feed filtering, offer state, QR encoder
 ```
 
+GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every pull request and every
+push to `main`, as one check named `ci`: install, test and build in `web/` and `functions/`,
+then the rules tests in the emulators. It uses `npm ci`, so commit `package-lock.json` in both
+folders whenever dependencies change.
+
 `npm run test:rules` starts the Firestore and Storage emulators (needs the Firebase CLI and
 Java, as for `npm run emulators`), runs `functions/rules/*.test.ts` with
 `@firebase/rules-unit-testing`, and stops them. It checks that anyone can read shops and live
