@@ -1,5 +1,6 @@
 // Shop-side rules: listing a shop, running a deal, and checking customer codes.
 // Pure and independent of Firestore, like redeem.ts. All times are epoch milliseconds.
+import { PRO_OPEN_OFFERS, activePlan, openOfferLimit, type Plan } from './plans';
 import type { DealStatus, RedemptionDoc } from './redeem';
 
 export const CATEGORIES = ['Food', 'Grocery', 'Fashion', 'Salon', 'Electronics', 'Fitness', 'Other'] as const;
@@ -8,8 +9,11 @@ const DAY = 24 * 60 * 60 * 1000;
 const INDIA_OFFSET = 5.5 * 60 * 60 * 1000;
 /** A deal can run for at most this long from its start. */
 export const MAX_DEAL_DAYS = 92;
-/** How many offers a shop can have running or paused at once. Offers past their end date do not count. */
-export const MAX_OPEN_OFFERS = 10;
+/**
+ * The most offers a shop can have running or paused at once, on Pro (Free runs FREE_OPEN_OFFERS).
+ * Offers past their end date do not count.
+ */
+export const MAX_OPEN_OFFERS = PRO_OPEN_OFFERS;
 /** How many ended offers the dashboard lists, newest first. */
 export const ENDED_OFFERS_SHOWN = 10;
 
@@ -18,6 +22,7 @@ export type ShopFailure =
   | 'already-registered'
   | 'no-shop'
   | 'too-many-offers'
+  | 'plan-limit'
   | 'deal-not-found'
   | 'deal-ended'
   | 'code-not-found'
@@ -48,6 +53,9 @@ export interface ShopRecord {
   photoPath?: string | null;
   /** A Google Maps link to the shop. Optional. */
   mapsUrl?: string | null;
+  /** Pro until planUntil; anything else is Free. Set only by the admin script (plans.ts). */
+  plan?: Plan | null;
+  planUntil?: number | null;
 }
 
 export interface DealRecord {
@@ -72,6 +80,8 @@ export interface DealRecord {
   usedCount: number;
   /** Of those, customers with no earlier used offer at this shop. */
   firstVisitCount: number;
+  /** Shown first in the feed, with a badge, until this time. Set only by the admin script. */
+  featuredUntil?: number | null;
   /** Optional photo of the offer, and its path in Cloud Storage. Set by setDealPhoto. */
   photoUrl?: string | null;
   photoPath?: string | null;
@@ -275,9 +285,10 @@ export async function createDeal(
   const input = validateDealInput(args.input, now);
   const shop = await requireShop(store, args.uid);
 
-  // A shop can run several offers at once, up to a limit.
-  if (openDeals(await store.listDeals(shop.code), now).length >= MAX_OPEN_OFFERS) {
-    throw new ShopError('too-many-offers');
+  // Free shops run one offer at a time, Pro shops up to MAX_OPEN_OFFERS.
+  const limit = openOfferLimit(shop, now);
+  if (openDeals(await store.listDeals(shop.code), now).length >= limit) {
+    throw new ShopError(limit >= MAX_OPEN_OFFERS ? 'too-many-offers' : 'plan-limit');
   }
 
   const deal: DealRecord = {
@@ -390,9 +401,13 @@ export interface DashboardReader {
 }
 
 export interface Dashboard {
-  shop: Omit<ShopRecord, 'ownerUid' | 'createdAt' | 'photoPath' | 'photoUrl' | 'mapsUrl'> & {
+  shop: Omit<ShopRecord, 'ownerUid' | 'createdAt' | 'photoPath' | 'photoUrl' | 'mapsUrl' | 'plan' | 'planUntil'> & {
     photoUrl: string | null;
     mapsUrl: string | null;
+    /** The plan in force now, its end (Pro only) and how many offers it can run at once. */
+    plan: Plan;
+    planUntil: number | null;
+    maxOpenOffers: number;
   };
   /**
    * Every offer not yet ended (running, paused, upcoming, or past its end date but extendable),
@@ -430,6 +445,9 @@ export async function getDashboard(reader: DashboardReader, args: { uid: string;
       address: shop.address,
       photoUrl: shop.photoUrl ?? null,
       mapsUrl: shop.mapsUrl ?? null,
+      plan: activePlan(shop, args.now),
+      planUntil: activePlan(shop, args.now) === 'pro' ? (shop.planUntil ?? null) : null,
+      maxOpenOffers: openOfferLimit(shop, args.now),
     },
     deals: [...notEnded, ...ended],
     today: { unlocked, used: used.length, firstVisits: used.filter((r) => r.firstVisit).length },

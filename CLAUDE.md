@@ -33,8 +33,13 @@ Pieces, in build order:
 - Shops confirm a redemption by typing the customer's code and marking it used.
 - One site and one deploy for customers and shops; the shop app is a lazily loaded part of
   `web/`, not a separate project.
-- One shop per owner mobile number. A shop can run up to 10 offers at once (`MAX_OPEN_OFFERS`
-  in `functions/src/shop.ts` and `web/src/shop/types.ts`; keep them equal).
+- One shop per owner mobile number. Plans: Free runs 1 offer at a time, Pro up to 10
+  (`FREE_OPEN_OFFERS`/`PRO_OPEN_OFFERS` in `functions/src/plans.ts`, mirrored in
+  `web/src/shop/types.ts`; keep them equal). A shop is Pro while `shops/<code>.plan` is "pro" and
+  `planUntil` has not passed. Featured offers (`deals/<id>.featuredUntil`) show first in the feed
+  with a badge; at most 4 per pincode. Plans and featuring are set only by the admin script
+  (`npm run admin` in `functions/`, rules in `plans.ts`), after a shop pays; there is no online
+  payment yet. Shops on Free see "Ask about Pro", a WhatsApp link to `VITE_SUPPORT_WHATSAPP`.
 - A shop's QR opens `/s/<code>`, which lists the shop's live offers when there are several;
   feed cards link straight to one offer at `/s/<code>?offer=<deal id>`. `redeemDeal` takes the
   `dealId`. Redemption codes stay unique per shop across all its offers.

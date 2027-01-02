@@ -29,6 +29,8 @@ export function failureMessage(err: unknown): string {
   switch (reason) {
     case 'not-signed-in':
       return t('shop.err.signedOut');
+    case 'plan-limit':
+      return t('shop.err.planLimit');
     case 'too-many-offers':
       return t('shop.err.tooMany');
     case 'deal-ended':

@@ -105,6 +105,7 @@ export function createFirebaseBackend(firebaseConfig: FirebaseConfig, functionsR
           endsAt: Number(d.endsAt),
           createdAt: Number(d.createdAt ?? 0),
           photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
+          featuredUntil: typeof d.featuredUntil === 'number' ? d.featuredUntil : null,
         });
       }
       return items;

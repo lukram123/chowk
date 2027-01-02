@@ -66,6 +66,7 @@ export function createDemoBackend(): Backend {
                   endsAt: d.endsAt,
                   createdAt: d.createdAt,
                   photoUrl: d.photoUrl ?? null,
+                  featuredUntil: d.featuredUntil ?? null,
                 },
               ]
             : [];

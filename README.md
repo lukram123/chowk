@@ -148,6 +148,12 @@ The shop app never touches Firestore directly; each action is a function call.
 | `saveProfile`      | Sets the customer's name (2 to 40 characters).                                     |
 | `addToWishlist`    | Saves a running or upcoming offer to the wish list (up to 50).                     |
 | `removeFromWishlist` | Takes an offer off the wish list.                                                |
+
+Plans (Free: 1 offer at a time, Pro: up to 10) and featured offers are set from a laptop with
+`npm run admin` in `functions/`: `shops`, `offers <shop>`, `pro <shop> <days>`, `free <shop>`,
+`feature <offer id> <days>`, `unfeature <offer id>`, `featured <pincode>`. Sign in once with
+`gcloud auth application-default login` and set `GOOGLE_CLOUD_PROJECT=chowk-prod`; against the
+emulators use `npm run admin:emulator`.
 | `setDealPhoto`     | Saves, replaces or removes one offer's photo. Ended offers cannot be changed.       |
 | `setShopMapsUrl`   | Saves or clears the shop's Google Maps link. Only Google Maps addresses are kept.  |
 

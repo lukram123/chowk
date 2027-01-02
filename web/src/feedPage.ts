@@ -2,7 +2,7 @@
 // when a launch pincode is configured.
 import type { Backend, FeedItem } from './backend/types';
 import { config } from './config';
-import { endsLabel, feedCategories, filterFeed, sortFeed } from './feed';
+import { endsLabel, feedCategories, filterFeed, isFeatured, sortFeed } from './feed';
 import { offerCard, offerHref } from './offerCard';
 import { guestWelcome, profileChip, wishButton, withHeart } from './profile';
 import { photoSrc } from './shopLinks';
@@ -22,6 +22,7 @@ function offerCardFor(item: FeedItem, now: number): HTMLElement {
     headline: item.headline,
     meta: endsLabel(item.endsAt, now),
     photo: photoSrc(item.photoUrl),
+    featured: isFeatured(item, now),
   });
 }
 

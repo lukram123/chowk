@@ -81,6 +81,9 @@ const meera: ShopRecord = {
   createdAt: NOW - 30 * DAY,
 };
 
+/** Meera on a Pro plan that runs well past NOW. */
+const proMeera: ShopRecord = { ...meera, plan: 'pro', planUntil: NOW + 30 * DAY };
+
 function deal(partial: Partial<DealRecord> = {}): DealRecord {
   return {
     id: 'deal1',
@@ -263,7 +266,7 @@ describe('createDeal', () => {
 
   it('runs alongside the shop\'s other offers, leaving them untouched', async () => {
     const { store, deals } = makeStore({
-      shops: [meera],
+      shops: [proMeera],
       deals: [deal({ id: 'a', status: 'live' }), deal({ id: 'b', status: 'paused' }), deal({ id: 'c', endsAt: NOW - 1 })],
     });
     const created = await createDeal(store, { uid: 'owner1', input: dealInput, now: NOW });
@@ -273,13 +276,25 @@ describe('createDeal', () => {
 
   it('stops at the limit of open offers, not counting ended or past ones', async () => {
     const open = Array.from({ length: MAX_OPEN_OFFERS }, (_, i) => deal({ id: `open${i}` }));
-    const full = makeStore({ shops: [meera], deals: open });
+    const full = makeStore({ shops: [proMeera], deals: open });
     assert.equal(await failure(createDeal(full.store, { uid: 'owner1', input: dealInput, now: NOW })), 'too-many-offers');
 
     const done = [deal({ id: 'ended', status: 'ended' }), deal({ id: 'past', endsAt: NOW - 1 })];
-    const roomy = makeStore({ shops: [meera], deals: [...open.slice(1), ...done] });
+    const roomy = makeStore({ shops: [proMeera], deals: [...open.slice(1), ...done] });
     const created = await createDeal(roomy.store, { uid: 'owner1', input: dealInput, now: NOW });
     assert.equal(roomy.deals.get(created.id)?.status, 'live');
+  });
+
+  it('runs one offer at a time on Free, and Free again once Pro runs out', async () => {
+    const one = [deal({ id: 'only' })];
+    await assert.rejects(createDeal(makeStore({ shops: [meera], deals: one }).store, { uid: 'owner1', input: dealInput, now: NOW }), {
+      reason: 'plan-limit',
+    });
+    const lapsed = { ...meera, plan: 'pro' as const, planUntil: NOW - 1 };
+    await assert.rejects(createDeal(makeStore({ shops: [lapsed], deals: one }).store, { uid: 'owner1', input: dealInput, now: NOW }), {
+      reason: 'plan-limit',
+    });
+    await createDeal(makeStore({ shops: [meera] }).store, { uid: 'owner1', input: dealInput, now: NOW });
   });
 
   it('does not count another shop\'s offers', async () => {
@@ -448,6 +463,9 @@ describe('getDashboard', () => {
       address: '14, 5th Main, Sector 6',
       photoUrl: null,
       mapsUrl: null,
+      plan: 'free',
+      planUntil: null,
+      maxOpenOffers: 1,
     });
     assert.deepEqual(dashboard.deals.map((d) => d.id), ['deal1', 'old']);
     assert.deepEqual(dashboard.today, { unlocked: 5, used: 2, firstVisits: 1 });

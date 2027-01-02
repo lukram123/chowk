@@ -46,6 +46,14 @@ describe('sortFeed', () => {
     );
   });
 
+  it('puts featured offers first while they are featured', () => {
+    const now = Date.now();
+    const featured = { ...salon, featuredUntil: now + 1000 };
+    assert.equal(sortFeed([bakery, grocer, featured], now)[0].shopName, 'Meera Salon');
+    const lapsed = { ...salon, featuredUntil: now - 1 };
+    assert.equal(sortFeed([bakery, grocer, lapsed], now)[0].shopName, 'Anand Bakery');
+  });
+
   it('does not change the list it was given', () => {
     const list = [salon, bakery];
     sortFeed(list);

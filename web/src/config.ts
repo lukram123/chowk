@@ -39,4 +39,6 @@ export const config = {
   whatsappUrl: value(env.VITE_WHATSAPP_CHANNEL_URL),
   termsUrl: value(env.VITE_TERMS_URL),
   privacyUrl: value(env.VITE_PRIVACY_URL),
+  /** WhatsApp number for shops to reach Chowk (digits with country code, e.g. 919876543210). */
+  supportWhatsapp: value(env.VITE_SUPPORT_WHATSAPP)?.replace(/\D/g, '') || null,
 };

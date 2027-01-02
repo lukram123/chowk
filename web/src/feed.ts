@@ -12,8 +12,19 @@ export function parsePincode(raw: string): string | null {
 }
 
 /** Newest offers first; ties broken by shop name so the order is stable. */
-export function sortFeed(items: FeedItem[]): FeedItem[] {
-  return [...items].sort((a, b) => b.createdAt - a.createdAt || a.shopName.localeCompare(b.shopName));
+/** True while a shop has paid for this offer to be featured. */
+export function isFeatured(item: Pick<FeedItem, 'featuredUntil'>, now: number): boolean {
+  return typeof item.featuredUntil === 'number' && item.featuredUntil >= now;
+}
+
+/** Featured offers first, then newest first; ties by shop name. */
+export function sortFeed(items: FeedItem[], now = Date.now()): FeedItem[] {
+  return [...items].sort(
+    (a, b) =>
+      Number(isFeatured(b, now)) - Number(isFeatured(a, now)) ||
+      b.createdAt - a.createdAt ||
+      a.shopName.localeCompare(b.shopName),
+  );
 }
 
 /** The categories that have at least one offer, alphabetically. */

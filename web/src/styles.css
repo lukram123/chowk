@@ -1532,6 +1532,46 @@ a.topbar-note {
   aspect-ratio: 3 / 1;
 }
 
+.plan-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--tint);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.plan-line.pro {
+  color: var(--brand);
+}
+
+.offer-card.featured {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.featured-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.featured-label svg {
+  fill: var(--accent);
+  stroke: var(--brand);
+}
+
 .offer-band.with-photo {
   position: relative;
   min-height: 0;

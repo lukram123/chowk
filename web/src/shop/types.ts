@@ -1,8 +1,18 @@
 // What the shop app needs from a backend. Implemented by firebase.ts and demo.ts.
 import type { AuthBackend } from '../backend/types';
 
-/** How many offers a shop can have running or paused at once (MAX_OPEN_OFFERS on the server). */
+/** How many offers a shop can have running or paused at once on Pro (MAX_OPEN_OFFERS on the server). */
 export const MAX_OPEN_OFFERS = 10;
+/** On Free (FREE_OPEN_OFFERS in functions/src/plans.ts). */
+export const FREE_OPEN_OFFERS = 1;
+
+export type Plan = 'free' | 'pro';
+
+/** Same rule as activePlan in functions/src/plans.ts; used by the demo backend. */
+export function activePlan(plan: Plan | null | undefined, planUntil: number | null | undefined, now: number): Plan {
+  if (plan !== 'pro') return 'free';
+  return planUntil === null || planUntil === undefined || planUntil >= now ? 'pro' : 'free';
+}
 
 export const CATEGORIES = ['Food', 'Grocery', 'Fashion', 'Salon', 'Electronics', 'Fitness', 'Other'] as const;
 
@@ -15,12 +25,18 @@ export interface ShopProfile {
   /** Optional photo shown on the shop's page, and an optional Google Maps link. */
   photoUrl?: string | null;
   mapsUrl?: string | null;
+  /** The plan in force now, when Pro ends, and how many offers it can run at once. */
+  plan?: Plan;
+  planUntil?: number | null;
+  maxOpenOffers?: number;
 }
 
 export type DealStatus = 'live' | 'paused' | 'ended';
 
 export interface ShopDealDetail {
   id: string;
+  /** Featured in the feed until this time, when a shop has paid for it. */
+  featuredUntil?: number | null;
   /** Optional photo of the offer. */
   photoUrl?: string | null;
   headline: string;
@@ -94,6 +110,7 @@ export type ShopFailure =
   | 'already-registered'
   | 'invalid-input'
   | 'too-many-offers'
+  | 'plan-limit'
   | 'deal-not-found'
   | 'deal-ended'
   | 'code-not-found'
@@ -106,6 +123,7 @@ export const SHOP_FAILURES: readonly ShopFailure[] = [
   'already-registered',
   'invalid-input',
   'too-many-offers',
+  'plan-limit',
   'deal-not-found',
   'deal-ended',
   'code-not-found',

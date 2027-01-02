@@ -5,7 +5,8 @@ import { h, icon, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
 import { mapsHref, photoSrc } from '../shopLinks';
 import { dealPhase, isRunning, offerHash, type DealPhase } from './deal';
-import { MAX_OPEN_OFFERS, type DealStatus, type ShopDealDetail } from './types';
+import { config } from '../config';
+import { FREE_OPEN_OFFERS, MAX_OPEN_OFFERS, type DealStatus, type ShopDealDetail } from './types';
 
 function tile(label: string, value: number): HTMLElement {
   return h('div', { class: 'tile' }, h('p', { class: 'tile-label' }, label), h('p', { class: 'tile-value' }, String(value)));
@@ -62,6 +63,9 @@ function runningCard(ctx: ShopContext, deal: ShopDealDetail, phase: DealPhase, n
     'section',
     { class: 'card offer-row' },
     h('div', { class: 'card-row' }, phasePill(deal, phase), h('span', { class: 'muted small-text' }, endsLine(deal, now))),
+    typeof deal.featuredUntil === 'number' && deal.featuredUntil >= now
+      ? h('p', { class: 'featured-label' }, icon('star', 14), t('shop.featuredUntil', { date: formatDay(deal.featuredUntil) }))
+      : null,
     h('p', { class: 'ticket-offer' }, deal.headline),
     h('div', { class: 'button-row' }, ...actions),
     error,
@@ -82,12 +86,42 @@ function endedRow(deal: ShopDealDetail, phase: DealPhase): HTMLElement {
   );
 }
 
+/** The shop's plan, and on Free a way to ask about Pro when a support number is set. */
+function planLine(ctx: ShopContext): HTMLElement {
+  const { shop } = ctx.dashboard;
+  const max = shop.maxOpenOffers ?? MAX_OPEN_OFFERS;
+  const pro = shop.plan === 'pro';
+  const text = pro
+    ? shop.planUntil
+      ? t('shop.plan.pro', { date: formatDay(shop.planUntil), max })
+      : t('shop.plan.proNoEnd', { max })
+    : t('shop.plan.free');
+  const number = config.supportWhatsapp;
+  const ask =
+    !pro && number
+      ? h(
+          'a',
+          {
+            class: 'link-button',
+            href: `https://wa.me/${number}?text=${encodeURIComponent(t('shop.plan.askMessage', { shop: shop.name, code: shop.code }))}`,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+          },
+          t('shop.plan.ask'),
+        )
+      : null;
+  return h('div', { class: pro ? 'plan-line pro' : 'plan-line' }, h('span', {}, text), ask);
+}
+
 function offersSection(ctx: ShopContext): HTMLElement {
   const now = Date.now();
   const phased = ctx.dashboard.deals.map((deal) => ({ deal, phase: dealPhase(deal, now) }));
   const running = phased.filter(({ phase }) => isRunning(phase));
   const ended = phased.filter(({ phase }) => !isRunning(phase));
-  const full = running.length >= MAX_OPEN_OFFERS;
+  const { shop } = ctx.dashboard;
+  const max = shop.maxOpenOffers ?? MAX_OPEN_OFFERS;
+  const onFree = (shop.plan ?? 'free') === 'free' && max <= FREE_OPEN_OFFERS;
+  const full = running.length >= max;
 
   const head = h(
     'div',
@@ -111,7 +145,9 @@ function offersSection(ctx: ShopContext): HTMLElement {
     body.push(...running.map(({ deal, phase }) => runningCard(ctx, deal, phase, now)));
   }
   if (full) {
-    body.push(h('p', { class: 'muted small-text' }, t('shop.atLimit', { max: MAX_OPEN_OFFERS })));
+    body.push(
+      h('p', { class: 'muted small-text' }, onFree ? t('shop.freeLimit', { max: MAX_OPEN_OFFERS }) : t('shop.atLimit', { max })),
+    );
   }
   if (ended.length > 0) {
     body.push(
@@ -124,7 +160,7 @@ function offersSection(ctx: ShopContext): HTMLElement {
     );
   }
 
-  return h('section', { class: 'block' }, head, ...body);
+  return h('section', { class: 'block' }, head, planLine(ctx), ...body);
 }
 
 function missingDetails(ctx: ShopContext): string[] {

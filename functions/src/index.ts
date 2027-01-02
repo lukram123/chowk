@@ -182,6 +182,8 @@ function toShop(code: string, d: Data): ShopRecord {
     photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
     photoPath: typeof d.photoPath === 'string' ? d.photoPath : null,
     mapsUrl: typeof d.mapsUrl === 'string' ? d.mapsUrl : null,
+    plan: d.plan === 'pro' ? 'pro' : 'free',
+    planUntil: typeof d.planUntil === 'number' ? d.planUntil : null,
   };
 }
 
@@ -206,6 +208,7 @@ function toDeal(id: string, d: Data): DealRecord {
     billTotal: Number(d.billTotal ?? 0),
     photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
     photoPath: typeof d.photoPath === 'string' ? d.photoPath : null,
+    featuredUntil: typeof d.featuredUntil === 'number' ? d.featuredUntil : null,
     createdAt: Number(d.createdAt ?? 0),
     updatedAt: Number(d.updatedAt ?? 0),
   };
