@@ -1,5 +1,6 @@
 // Shared pieces of the shop screens: the frame with the bottom bar, and common types.
-import { h, icon, lockup } from '../ui';
+import { t, type MessageKey } from '../i18n';
+import { h, icon, langToggle, lockup } from '../ui';
 import { ShopFailed, type Dashboard, type ShopBackend } from './types';
 
 export interface View {
@@ -27,23 +28,23 @@ export function failureMessage(err: unknown): string {
   const reason = err instanceof ShopFailed ? err.reason : 'unknown';
   switch (reason) {
     case 'not-signed-in':
-      return 'You have been signed out. Open this page again and sign in.';
+      return t('shop.err.signedOut');
     case 'too-many-offers':
-      return 'You already have 10 offers running. End one before adding another.';
+      return t('shop.err.tooMany');
     case 'deal-ended':
-      return 'This offer has already ended.';
+      return t('shop.err.ended');
     case 'deal-not-found':
-      return 'We could not find this offer. Go back to Home and try again.';
+      return t('shop.err.notFound');
     default:
-      return 'Something went wrong. Check your connection and try again.';
+      return t('common.somethingWrong');
   }
 }
 
-const TABS: Array<{ tab: Tab; hash: string; label: string; iconName: 'home' | 'plus' | 'check' | 'qr' }> = [
-  { tab: 'home', hash: '#home', label: 'Home', iconName: 'home' },
-  { tab: 'offer', hash: '#offer', label: 'New offer', iconName: 'plus' },
-  { tab: 'check', hash: '#check', label: 'Check code', iconName: 'check' },
-  { tab: 'qr', hash: '#qr', label: 'My QR', iconName: 'qr' },
+const TABS: Array<{ tab: Tab; hash: string; label: MessageKey; iconName: 'home' | 'plus' | 'check' | 'qr' }> = [
+  { tab: 'home', hash: '#home', label: 'shop.tab.home', iconName: 'home' },
+  { tab: 'offer', hash: '#offer', label: 'shop.tab.newOffer', iconName: 'plus' },
+  { tab: 'check', hash: '#check', label: 'shop.tab.check', iconName: 'check' },
+  { tab: 'qr', hash: '#qr', label: 'shop.tab.qr', iconName: 'qr' },
 ];
 
 /** The frame every signed-in screen sits in: title bar, content, bottom bar. */
@@ -55,18 +56,18 @@ export function shell(active: Tab, title: string, subtitle: string | null, ...co
       'header',
       { class: 'topbar shop-head' },
       h('div', {}, h('p', { class: 'shop-title' }, title), subtitle ? h('p', { class: 'topbar-note' }, subtitle) : null),
-      lockup('#home', 'Chowk, shop home'),
+      h('div', { class: 'topbar-end' }, langToggle(), lockup('#home', t('shop.homeLink'))),
     ),
     h('main', { class: 'content' }, ...content),
     h(
       'nav',
-      { class: 'shop-nav', 'aria-label': 'Shop' },
+      { class: 'shop-nav', 'aria-label': t('shop.navLabel') },
       ...TABS.map(({ tab, hash, label, iconName }) =>
         h(
           'a',
           { href: hash, class: tab === active ? 'is-active' : undefined, 'aria-current': tab === active ? 'page' : undefined },
           icon(iconName, 24),
-          label,
+          t(label),
         ),
       ),
     ),

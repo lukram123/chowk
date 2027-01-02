@@ -1,20 +1,20 @@
 // Mobile number + one-time code form, used by the customer page and the shop app.
 import { OtpFailed, type AuthBackend, type OtpChallenge, type OtpFailure } from './backend/types';
 import { parseIndianMobile } from './format';
+import { t } from './i18n';
 import { h, setBusy } from './ui';
 
 const RESEND_WAIT_SECONDS = 30;
 const RECAPTCHA_CONTAINER_ID = 'recaptcha-container';
 
-const OTP_MESSAGES: Record<OtpFailure, string> = {
-  'invalid-number': 'That does not look like a valid mobile number.',
-  'wrong-code': 'That code does not match. Check the message and try again.',
-  'too-many': 'Too many attempts. Wait a few minutes and try again.',
-  unknown: 'Something went wrong. Check your connection and try again.',
-};
-
 function otpMessage(err: unknown): string {
-  return OTP_MESSAGES[err instanceof OtpFailed ? err.reason : 'unknown'];
+  const messages: Record<OtpFailure, string> = {
+    'invalid-number': t('otp.invalidNumber'),
+    'wrong-code': t('otp.wrongCode'),
+    'too-many': t('otp.tooMany'),
+    unknown: t('common.somethingWrong'),
+  };
+  return messages[err instanceof OtpFailed ? err.reason : 'unknown'];
 }
 
 export interface OtpFormOptions {
@@ -35,12 +35,12 @@ export function otpForm(auth: Pick<AuthBackend, 'sendOtp'>, options: OtpFormOpti
     type: 'tel',
     inputmode: 'numeric',
     autocomplete: 'tel-national',
-    placeholder: '10-digit number',
+    placeholder: t('otp.placeholder'),
     'aria-describedby': 'verify-mobile-error',
   });
   const mobileError = h('p', { id: 'verify-mobile-error', class: 'field-error', role: 'alert' });
-  const sendButton = h('button', { class: 'button primary', type: 'submit' }, 'Send code');
-  const changeButton = h('button', { class: 'link-button', type: 'button', hidden: true }, 'Change number');
+  const sendButton = h('button', { class: 'button primary', type: 'submit' }, t('otp.send'));
+  const changeButton = h('button', { class: 'link-button', type: 'button', hidden: true }, t('otp.change'));
 
   const codeInput = h('input', {
     id: 'verify-code',
@@ -52,9 +52,9 @@ export function otpForm(auth: Pick<AuthBackend, 'sendOtp'>, options: OtpFormOpti
     placeholder: '••••••',
     'aria-describedby': 'verify-code-error',
   });
-  const codeLabel = h('label', { for: 'verify-code' }, 'Enter the 6-digit code');
+  const codeLabel = h('label', { for: 'verify-code' }, t('otp.enterCode'));
   const codeError = h('p', { id: 'verify-code-error', class: 'field-error', role: 'alert' });
-  const resendButton = h('button', { class: 'link-button', type: 'button' }, 'Resend code');
+  const resendButton = h('button', { class: 'link-button', type: 'button' }, t('otp.resend'));
   const verifyButton = h('button', { class: 'button primary', type: 'submit' }, options.submitLabel);
 
   function startResendWait(): void {
@@ -64,11 +64,11 @@ export function otpForm(auth: Pick<AuthBackend, 'sendOtp'>, options: OtpFormOpti
       if (left <= 0) {
         clearInterval(resendTimer);
         resendButton.disabled = false;
-        resendButton.textContent = 'Resend code';
+        resendButton.textContent = t('otp.resend');
         return;
       }
       resendButton.disabled = true;
-      resendButton.textContent = `Resend code in 0:${String(left).padStart(2, '0')}`;
+      resendButton.textContent = t('otp.resendIn', { secs: String(left).padStart(2, '0') });
       left -= 1;
     };
     tick();
@@ -80,11 +80,11 @@ export function otpForm(auth: Pick<AuthBackend, 'sendOtp'>, options: OtpFormOpti
     codeError.textContent = '';
     const mobile = parseIndianMobile(mobileInput.value);
     if (!mobile) {
-      mobileError.textContent = 'Enter your 10-digit mobile number.';
+      mobileError.textContent = t('otp.enterMobile');
       mobileInput.focus();
       return;
     }
-    setBusy(button, true, 'Sending…');
+    setBusy(button, true, t('otp.sending'));
     try {
       challenge = await auth.sendOtp(mobile, RECAPTCHA_CONTAINER_ID);
     } catch (err) {
@@ -96,7 +96,7 @@ export function otpForm(auth: Pick<AuthBackend, 'sendOtp'>, options: OtpFormOpti
     mobileInput.readOnly = true;
     sendButton.hidden = true;
     changeButton.hidden = false;
-    codeLabel.textContent = `Enter the 6-digit code sent to +91 ${mobile.slice(0, 5)} ${mobile.slice(5)}`;
+    codeLabel.textContent = t('otp.codeSentTo', { mobile: `+91 ${mobile.slice(0, 5)} ${mobile.slice(5)}` });
     codeForm.hidden = false;
     codeInput.value = '';
     codeInput.focus();
@@ -106,7 +106,7 @@ export function otpForm(auth: Pick<AuthBackend, 'sendOtp'>, options: OtpFormOpti
   const mobileForm = h(
     'form',
     { class: 'form', novalidate: true },
-    h('label', { for: 'verify-mobile' }, 'Mobile number'),
+    h('label', { for: 'verify-mobile' }, t('otp.mobileLabel')),
     h('div', { class: 'input-row' }, h('span', { class: 'prefix', 'aria-hidden': 'true' }, '+91'), mobileInput),
     mobileError,
     sendButton,
@@ -133,11 +133,11 @@ export function otpForm(auth: Pick<AuthBackend, 'sendOtp'>, options: OtpFormOpti
       codeError.textContent = '';
       const code = codeInput.value.replace(/\D/g, '');
       if (code.length !== 6 || !challenge) {
-        codeError.textContent = 'Enter the 6-digit code from the message.';
+        codeError.textContent = t('otp.codeFromMessage');
         codeInput.focus();
         return;
       }
-      setBusy(verifyButton, true, 'Checking…');
+      setBusy(verifyButton, true, t('otp.checking'));
       try {
         await challenge.confirm(code);
       } catch (err) {

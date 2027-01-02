@@ -98,6 +98,15 @@ The mark is a map pin holding a QR corner square (`logoMark` in `web/src/ui.ts`)
 - The standee is sized in container units (`cqw`) so the same markup previews on a phone and
   prints on A5.
 - User-facing copy is plain Indian English: "mobile number", "pincode", "offer".
+- Two languages, English and Kannada, for customers and shops alike. Every fixed piece of text
+  comes from `t('key')` in `web/src/i18n.ts`; add each key to both `web/src/messages/en.ts` and
+  `web/src/messages/kn.ts` (TypeScript and `i18n.test.ts` check they match, placeholders too).
+  Text people type (shop names, offers, terms, addresses, customer names) is stored and shown
+  as typed, never translated. Shop categories are stored in English and shown with
+  `categoryLabel`. The choice is saved on the phone (`chowk-lang`); a phone set to Kannada starts
+  in Kannada. The switch (`langToggle` in `ui.ts`) sits in every header and reloads the page.
+  Dates use `formatDay`/`formatTime`, which follow the language. The sign-in SMS follows it too
+  (`auth.languageCode`). The Kannada was written without a native speaker's review.
 
 ## Not verified yet
 

@@ -1,5 +1,6 @@
 // Check a customer's code at the counter, then mark it used.
 import { formatCode, formatCountdown } from '../format';
+import { t } from '../i18n';
 import { h, icon, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
 import { ShopFailed, type CodeCheck } from './types';
@@ -8,13 +9,13 @@ function codeMessage(err: unknown): string {
   const reason = err instanceof ShopFailed ? err.reason : 'unknown';
   switch (reason) {
     case 'code-not-found':
-      return 'No such code at your shop. Check the four digits with the customer.';
+      return t('check.err.notFound');
     case 'code-expired':
-      return 'This code has expired. Ask the customer to get a new code on their phone.';
+      return t('check.err.expired');
     case 'code-used':
-      return 'This code has already been used.';
+      return t('check.err.used');
     case 'invalid-input':
-      return 'Enter the bill amount in rupees, or leave it empty.';
+      return t('check.err.bill');
     default:
       return failureMessage(err);
   }
@@ -34,13 +35,13 @@ export function checkView(ctx: ShopContext): View {
     'aria-describedby': 'check-error',
   });
   const error = h('p', { id: 'check-error', class: 'field-error', role: 'alert' });
-  const checkButton = h('button', { class: 'button primary', type: 'submit' }, 'Check code');
+  const checkButton = h('button', { class: 'button primary', type: 'submit' }, t('shop.tab.check'));
   const result = h('div', { class: 'block' });
 
   const form = h(
     'form',
     { class: 'form', novalidate: true },
-    h('label', { for: 'check-code' }, 'Type the code on the customer\'s screen'),
+    h('label', { for: 'check-code' }, t('check.typeCode')),
     h('div', { class: 'input-row' }, h('span', { class: 'prefix big', 'aria-hidden': 'true' }, 'CH'), codeInput),
     error,
     checkButton,
@@ -57,13 +58,13 @@ export function checkView(ctx: ShopContext): View {
 
   function showUsed(check: CodeCheck): void {
     clearInterval(timer);
-    const again = h('button', { class: 'button primary', type: 'button' }, 'Check another code');
+    const again = h('button', { class: 'button primary', type: 'button' }, t('check.another'));
     again.addEventListener('click', reset);
     result.replaceChildren(
       h(
         'section',
         { class: 'card valid', role: 'status' },
-        h('div', { class: 'valid-head' }, h('span', { class: 'valid-badge' }, icon('check', 24, 3)), h('h2', {}, 'Marked as used')),
+        h('div', { class: 'valid-head' }, h('span', { class: 'valid-badge' }, icon('check', 24, 3)), h('h2', {}, t('check.markedUsed'))),
         h('p', { class: 'muted' }, `${formatCode(check.code)} · ${check.headline}`),
       ),
       again,
@@ -73,15 +74,15 @@ export function checkView(ctx: ShopContext): View {
   function showValid(check: CodeCheck): void {
     form.hidden = true;
     const countdown = h('span', { class: 'strong' }, '');
-    const bill = h('input', { id: 'check-bill', type: 'text', inputmode: 'numeric', placeholder: 'Amount' });
+    const bill = h('input', { id: 'check-bill', type: 'text', inputmode: 'numeric', placeholder: t('check.amount') });
     const usedError = h('p', { class: 'field-error', role: 'alert' });
-    const useButton = h('button', { class: 'button primary', type: 'submit' }, 'Mark as used');
-    const cancel = h('button', { class: 'link-button center', type: 'button' }, 'Check a different code');
+    const useButton = h('button', { class: 'button primary', type: 'submit' }, t('check.markUsed'));
+    const cancel = h('button', { class: 'link-button center', type: 'button' }, t('check.different'));
     cancel.addEventListener('click', reset);
 
     const tick = () => {
       const left = check.expiresAt - Date.now();
-      countdown.textContent = left > 0 ? formatCountdown(left) : 'Expired';
+      countdown.textContent = left > 0 ? formatCountdown(left) : t('check.expiredShort');
       if (left <= 0) clearInterval(timer);
     };
     tick();
@@ -90,9 +91,9 @@ export function checkView(ctx: ShopContext): View {
     const useForm = h(
       'form',
       { class: 'form', novalidate: true },
-      h('label', { for: 'check-bill' }, 'Bill amount (optional)'),
+      h('label', { for: 'check-bill' }, t('check.billLabel')),
       h('div', { class: 'input-row' }, h('span', { class: 'prefix', 'aria-hidden': 'true' }, '₹'), bill),
-      h('p', { class: 'help' }, 'Only you see this. It shows what the offer brought in.'),
+      h('p', { class: 'help' }, t('check.billHelp')),
       usedError,
       useButton,
     );
@@ -107,7 +108,7 @@ export function checkView(ctx: ShopContext): View {
           bill.focus();
           return;
         }
-        setBusy(useButton, true, 'Saving…');
+        setBusy(useButton, true, t('me.saving'));
         try {
           await ctx.backend.markCodeUsed(check.code, amount);
         } catch (err) {
@@ -124,17 +125,17 @@ export function checkView(ctx: ShopContext): View {
       h(
         'section',
         { class: 'card valid' },
-        h('div', { class: 'valid-head' }, h('span', { class: 'valid-badge' }, icon('check', 24, 3)), h('h2', {}, 'Valid code')),
+        h('div', { class: 'valid-head' }, h('span', { class: 'valid-badge' }, icon('check', 24, 3)), h('h2', {}, t('check.valid'))),
         h('p', { class: 'ticket-offer' }, check.headline),
         h('hr', {}),
-        h('div', { class: 'card-row' }, h('span', { class: 'muted' }, 'Code'), h('span', { class: 'strong' }, formatCode(check.code))),
+        h('div', { class: 'card-row' }, h('span', { class: 'muted' }, t('check.code')), h('span', { class: 'strong' }, formatCode(check.code))),
         h(
           'div',
           { class: 'card-row' },
-          h('span', { class: 'muted' }, 'Customer'),
-          h('span', { class: 'strong' }, check.firstVisit ? 'First visit' : 'Returning'),
+          h('span', { class: 'muted' }, t('check.customer')),
+          h('span', { class: 'strong' }, check.firstVisit ? t('shop.firstVisit') : t('shop.returning')),
         ),
-        h('div', { class: 'card-row' }, h('span', { class: 'muted' }, 'Code expires in'), countdown),
+        h('div', { class: 'card-row' }, h('span', { class: 'muted' }, t('check.expiresIn')), countdown),
       ),
       useForm,
       cancel,
@@ -148,11 +149,11 @@ export function checkView(ctx: ShopContext): View {
       error.textContent = '';
       const code = codeInput.value.replace(/\D/g, '');
       if (code.length !== 4) {
-        error.textContent = 'Enter the four digits after CH.';
+        error.textContent = t('check.fourDigits');
         codeInput.focus();
         return;
       }
-      setBusy(checkButton, true, 'Checking…');
+      setBusy(checkButton, true, t('otp.checking'));
       try {
         const check = await ctx.backend.checkCode(code);
         setBusy(checkButton, false);
@@ -166,7 +167,7 @@ export function checkView(ctx: ShopContext): View {
   });
 
   return {
-    el: shell('check', 'Check a code', ctx.dashboard.shop.name, form, result),
+    el: shell('check', t('check.title'), ctx.dashboard.shop.name, form, result),
     dispose: () => clearInterval(timer),
   };
 }

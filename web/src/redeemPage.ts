@@ -18,7 +18,8 @@ import { offerCard, offerHref } from './offerCard';
 import { otpForm } from './otpForm';
 import { profileChip, wishButton, withHeart } from './profile';
 import { mapsHref, photoSrc } from './shopLinks';
-import { h, icon, loadingView, lockup, messageView, setBusy } from './ui';
+import { categoryLabel, t } from './i18n';
+import { h, icon, langToggle, loadingView, lockup, messageView, setBusy } from './ui';
 
 interface View {
   el: HTMLElement;
@@ -49,9 +50,9 @@ export function mountRedeemPage(
     } catch {
       show({
         el: messageView({
-          title: 'We could not load this offer',
-          body: 'Check your connection and try again.',
-          action: { label: 'Try again', run: () => void load() },
+          title: t('shopPage.loadFailed'),
+          body: t('common.checkConnection'),
+          action: { label: t('common.tryAgain'), run: () => void load() },
         }),
       });
       return;
@@ -122,7 +123,8 @@ function topbar(shop: Shop, backend: Backend): HTMLElement {
     h(
       'div',
       { class: 'topbar-end' },
-      shop.pincode ? h('a', { class: 'topbar-note', href: `/p/${shop.pincode}`, 'aria-label': `All offers in ${shop.pincode}` }, shop.pincode) : null,
+      shop.pincode ? h('a', { class: 'topbar-note', href: `/p/${shop.pincode}`, 'aria-label': t('shopPage.allOffersIn', { pincode: shop.pincode }) }, shop.pincode) : null,
+      langToggle(),
       profileChip(backend),
     ),
   );
@@ -130,16 +132,16 @@ function topbar(shop: Shop, backend: Backend): HTMLElement {
 
 /** The shop's photo, full size, in a dialog. Esc, the close button or a tap outside closes it. */
 function openShopPhoto(shop: Shop, src: string, opener: HTMLElement): void {
-  const close = h('button', { class: 'photo-dialog-close', type: 'button', 'aria-label': 'Close' }, icon('close', 22));
-  const img = h('img', { class: 'photo-dialog-img', src, alt: `${shop.name} shop front` });
-  const failed = h('p', { class: 'muted', hidden: true }, 'The photo could not load. Check your connection and try again.');
+  const close = h('button', { class: 'photo-dialog-close', type: 'button', 'aria-label': t('shopPage.close') }, icon('close', 22));
+  const img = h('img', { class: 'photo-dialog-img', src, alt: t('shopPage.shopFront', { shop: shop.name }) });
+  const failed = h('p', { class: 'muted', hidden: true }, t('shopPage.photoFailed'));
   img.addEventListener('error', () => {
     img.hidden = true;
     failed.hidden = false;
   });
   const dialog = h(
     'dialog',
-    { class: 'photo-dialog', 'aria-label': `Photo of ${shop.name}` },
+    { class: 'photo-dialog', 'aria-label': t('shopPage.photoOf', { shop: shop.name }) },
     h('div', { class: 'photo-dialog-head' }, h('p', { class: 'photo-dialog-title' }, shop.name), close),
     img,
     failed,
@@ -171,7 +173,7 @@ function whereLine(shop: Shop): HTMLElement | null {
 
   let seeShop: HTMLButtonElement | null = null;
   if (photo) {
-    const button = h('button', { class: 'button small tint', type: 'button' }, icon('image', 18), 'See the shop');
+    const button = h('button', { class: 'button small tint', type: 'button' }, icon('image', 18), t('shopPage.seeShop'));
     button.addEventListener('click', () => openShopPhoto(shop, photo, button));
     seeShop = button;
   }
@@ -192,7 +194,7 @@ function whereLine(shop: Shop): HTMLElement | null {
                   'a',
                   { class: 'button small tint directions', href: maps, target: '_blank', rel: 'noopener noreferrer' },
                   icon('directions', 18),
-                  'Directions',
+                  t('shopPage.directions'),
                 )
               : null,
             seeShop,
@@ -205,14 +207,14 @@ function whereLine(shop: Shop): HTMLElement | null {
 function shopPhoto(shop: Shop, className: string): HTMLElement | null {
   const src = photoSrc(shop.photoUrl);
   if (!src) return null;
-  const img = h('img', { class: className, src, alt: `${shop.name} shop front`, decoding: 'async' });
+  const img = h('img', { class: className, src, alt: t('shopPage.shopFront', { shop: shop.name }), decoding: 'async' });
   // A photo that fails to load is hidden rather than shown as a broken image.
   img.addEventListener('error', () => img.remove());
   return img;
 }
 
 function listView(shop: Shop, deals: Deal[], backend: Backend): HTMLElement {
-  document.title = `Offers at ${shop.name} · Chowk`;
+  document.title = t('shopPage.listDocTitle', { shop: shop.name });
   const now = Date.now();
   return h(
     'div',
@@ -225,9 +227,9 @@ function listView(shop: Shop, deals: Deal[], backend: Backend): HTMLElement {
       h(
         'div',
         { class: 'headline' },
-        h('p', { class: 'eyebrow' }, [shop.name, shop.category].filter(Boolean).join(' · ')),
-        h('h1', {}, `${deals.length} offers here`),
-        h('p', { class: 'lead' }, 'Pick the one you want to use today.'),
+        h('p', { class: 'eyebrow' }, [shop.name, categoryLabel(shop.category)].filter(Boolean).join(' · ')),
+        h('h1', {}, t('shopPage.offersHere', { count: deals.length })),
+        h('p', { class: 'lead' }, t('shopPage.pickOne')),
       ),
       whereLine(shop) ? h('ul', { class: 'facts' }, whereLine(shop)) : null,
       h(
@@ -259,21 +261,21 @@ function dealView(
   onRedeem: (button: HTMLButtonElement) => void,
   backend: Backend,
 ): HTMLElement {
-  document.title = `${deal.headline} at ${shop.name} · Chowk`;
-  const redeemButton = h('button', { class: 'button primary', type: 'button' }, 'Redeem now');
+  document.title = t('shopPage.dealDocTitle', { offer: deal.headline, shop: shop.name });
+  const redeemButton = h('button', { class: 'button primary', type: 'button' }, t('shopPage.redeemNow'));
   redeemButton.addEventListener('click', () => onRedeem(redeemButton));
 
   const facts = h(
     'ul',
     { class: 'facts' },
-    h('li', {}, icon('clock'), h('span', {}, `Valid till ${formatDay(deal.endsAt)}`)),
-    deal.oneUsePerCustomer ? h('li', {}, icon('tag'), h('span', {}, 'One use per customer')) : null,
+    h('li', {}, icon('clock'), h('span', {}, t('feed.validTill', { date: formatDay(deal.endsAt) }))),
+    deal.oneUsePerCustomer ? h('li', {}, icon('tag'), h('span', {}, t('shopPage.oneUse'))) : null,
     whereLine(shop),
   );
 
   const terms =
     deal.terms.length > 0
-      ? h('section', { class: 'terms' }, h('h2', {}, 'Terms'), h('ul', {}, ...deal.terms.map((term) => h('li', {}, term))))
+      ? h('section', { class: 'terms' }, h('h2', {}, t('shopPage.terms')), h('ul', {}, ...deal.terms.map((term) => h('li', {}, term))))
       : null;
 
   return h(
@@ -295,7 +297,7 @@ function dealView(
       h(
         'div',
         { class: 'headline' },
-        h('p', { class: 'eyebrow' }, [shop.name, shop.category].filter(Boolean).join(' · ')),
+        h('p', { class: 'eyebrow' }, [shop.name, categoryLabel(shop.category)].filter(Boolean).join(' · ')),
         h('h1', {}, deal.headline),
       ),
       facts,
@@ -304,10 +306,10 @@ function dealView(
         'div',
         { class: 'actions' },
         redeemButton,
-        h('p', { class: 'hint' }, 'First time here? You verify your mobile number once.'),
+        h('p', { class: 'hint' }, t('shopPage.firstTime')),
         wishButton(backend, deal.id, deal.headline, 'full'),
         offerCount > 1
-          ? h('a', { class: 'button secondary', href: `/s/${encodeURIComponent(shop.code)}` }, `See all ${offerCount} offers here`)
+          ? h('a', { class: 'button secondary', href: `/s/${encodeURIComponent(shop.code)}` }, t('shopPage.seeAll', { count: offerCount }))
           : null,
       ),
     ),
@@ -321,12 +323,12 @@ function verifyView(
 ): View {
   const optIn = h('input', { type: 'checkbox' });
   const form = otpForm(backend, {
-    submitLabel: 'Verify and unlock offer',
+    submitLabel: t('shopPage.verifyUnlock'),
     beforeSubmit: h(
       'label',
       { class: 'check' },
       optIn,
-      h('span', {}, `Send me new deals in ${shop.pincode || 'my area'} on WhatsApp`),
+      h('span', {}, t('shopPage.whatsappOptIn', { area: shop.pincode || t('shopPage.myArea') })),
     ),
     onVerified: () => handlers.onVerified(optIn.checked),
   });
@@ -336,29 +338,29 @@ function verifyView(
       ? h(
           'p',
           { class: 'hint' },
-          'By continuing you agree to the ',
-          h('a', { href: config.termsUrl }, 'terms'),
-          ' and ',
-          h('a', { href: config.privacyUrl }, 'privacy policy'),
-          '.',
+          t('shopPage.agreePrefix'),
+          h('a', { href: config.termsUrl }, t('shopPage.termsLink')),
+          t('shopPage.and'),
+          h('a', { href: config.privacyUrl }, t('shopPage.privacyLink')),
+          t('shopPage.agreeSuffix'),
         )
       : null;
 
-  const backButton = h('button', { class: 'icon-button', type: 'button', 'aria-label': 'Back to the offer' }, icon('back', 22));
+  const backButton = h('button', { class: 'icon-button', type: 'button', 'aria-label': t('shopPage.backToOffer') }, icon('back', 22));
   backButton.addEventListener('click', handlers.onBack);
 
   const el = h(
     'div',
     { class: 'screen' },
-    h('header', { class: 'topbar compact' }, backButton, h('span', { class: 'topbar-note' }, 'Step 1 of 2')),
+    h('header', { class: 'topbar compact' }, backButton, h('span', { class: 'topbar-note' }, t('shopPage.step1'))),
     h(
       'main',
       { class: 'content' },
       h(
         'div',
         { class: 'headline' },
-        h('h1', {}, 'Verify your number'),
-        h('p', { class: 'lead' }, 'Only needed the first time. It keeps each offer to one use per customer.'),
+        h('h1', {}, t('shopPage.verifyTitle')),
+        h('p', { class: 'lead' }, t('shopPage.verifyLead')),
       ),
       form.el,
       legal,
@@ -371,7 +373,7 @@ function verifyView(
 function unlockedView(shop: Shop, deal: Deal, unlocked: Unlocked, onRenew: () => Promise<void>): View {
   const countdown = h('span', {}, '');
   const timer = h('div', { class: 'timer', role: 'timer' }, icon('clock'), countdown);
-  const renewButton = h('button', { class: 'button primary', type: 'button' }, 'Get a new code');
+  const renewButton = h('button', { class: 'button primary', type: 'button' }, t('shopPage.newCode'));
   renewButton.addEventListener('click', () => {
     setBusy(renewButton, true);
     void onRenew();
@@ -379,7 +381,7 @@ function unlockedView(shop: Shop, deal: Deal, unlocked: Unlocked, onRenew: () =>
   const expired = h(
     'div',
     { class: 'expired', hidden: true },
-    h('p', { class: 'expired-note', role: 'status' }, 'This code has expired.'),
+    h('p', { class: 'expired-note', role: 'status' }, t('shopPage.expired')),
     renewButton,
   );
   const code = h('p', { class: 'code' }, formatCode(unlocked.code));
@@ -394,7 +396,7 @@ function unlockedView(shop: Shop, deal: Deal, unlocked: Unlocked, onRenew: () =>
       code.classList.add('is-expired');
       return;
     }
-    countdown.textContent = `Expires in ${formatCountdown(left)}`;
+    countdown.textContent = t('shopPage.expiresIn', { time: formatCountdown(left) });
   };
   tick();
   interval = setInterval(tick, 500);
@@ -402,11 +404,11 @@ function unlockedView(shop: Shop, deal: Deal, unlocked: Unlocked, onRenew: () =>
   const next = h(
     'section',
     { class: 'card next' },
-    h('h2', {}, 'More offers near you'),
-    h('p', {}, `See what other shops in ${shop.pincode || 'your area'} are offering.`),
-    config.appUrl ? h('a', { class: 'button primary', href: config.appUrl }, 'Get the app') : null,
-    config.whatsappUrl ? h('a', { class: 'button secondary', href: config.whatsappUrl }, 'Follow on WhatsApp') : null,
-    shop.pincode ? h('a', { class: 'button secondary', href: `/p/${shop.pincode}` }, `See all offers in ${shop.pincode}`) : null,
+    h('h2', {}, t('shopPage.moreNear')),
+    h('p', {}, t('shopPage.seeOtherShops', { area: shop.pincode || t('shopPage.yourArea') })),
+    config.appUrl ? h('a', { class: 'button primary', href: config.appUrl }, t('feed.getApp')) : null,
+    config.whatsappUrl ? h('a', { class: 'button secondary', href: config.whatsappUrl }, t('shopPage.followWhatsapp')) : null,
+    shop.pincode ? h('a', { class: 'button secondary', href: `/p/${shop.pincode}` }, t('shopPage.seeAllIn', { pincode: shop.pincode })) : null,
   );
 
   const el = h(
@@ -416,8 +418,8 @@ function unlockedView(shop: Shop, deal: Deal, unlocked: Unlocked, onRenew: () =>
       'div',
       { class: 'banner' },
       h('div', { class: 'banner-check' }, icon('check', 30, 3)),
-      h('h1', {}, 'Offer unlocked'),
-      h('p', {}, 'Show this screen to the shopkeeper before billing'),
+      h('h1', {}, t('shopPage.unlocked')),
+      h('p', {}, t('shopPage.showShopkeeper')),
     ),
     h(
       'main',
@@ -428,7 +430,7 @@ function unlockedView(shop: Shop, deal: Deal, unlocked: Unlocked, onRenew: () =>
         h('p', { class: 'eyebrow' }, shop.name),
         h('p', { class: 'ticket-offer' }, deal.headline),
         h('hr', {}),
-        h('p', { class: 'code-label' }, 'Your code'),
+        h('p', { class: 'code-label' }, t('shopPage.yourCode')),
         code,
         timer,
         expired,
@@ -444,33 +446,33 @@ function failureView(reason: RedeemFailure, shop?: Shop, retry?: () => void): HT
   switch (reason) {
     case 'shop-not-found':
       return messageView({
-        title: 'We could not find this shop',
-        body: 'Check the shop code printed on the counter and try again.',
-        action: { label: 'Enter a shop code', href: '/code' },
+        title: t('shopPage.notFoundTitle'),
+        body: t('shopPage.notFoundBody'),
+        action: { label: t('shopPage.enterCode'), href: '/code' },
       });
     case 'no-live-deal':
       return messageView({
-        title: 'No offer running right now',
-        body: shop ? `${shop.name} has no offer on Chowk at the moment. Check back soon.` : 'Check back soon.',
-        action: shop?.pincode ? { label: `See other offers in ${shop.pincode}`, href: `/p/${shop.pincode}` } : undefined,
+        title: t('shopPage.noOfferTitle'),
+        body: shop ? t('shopPage.noOfferBody', { shop: shop.name }) : t('shopPage.checkBack'),
+        action: shop?.pincode ? { label: t('shopPage.otherOffersIn', { pincode: shop.pincode }), href: `/p/${shop.pincode}` } : undefined,
       });
     case 'deal-ended':
-      return messageView({ title: 'This offer has ended', body: 'Ask at the counter about the next one.' });
+      return messageView({ title: t('shopPage.endedTitle'), body: t('shopPage.endedBody') });
     case 'sold-out':
       return messageView({
-        title: 'This offer has been fully claimed',
-        body: 'The shop set a limit on this offer and it has been reached.',
+        title: t('shopPage.soldOutTitle'),
+        body: t('shopPage.soldOutBody'),
       });
     case 'already-used':
       return messageView({
-        title: 'You have already used this offer',
-        body: 'Each customer can use it once.',
+        title: t('shopPage.usedTitle'),
+        body: t('shopPage.usedBody'),
       });
     default:
       return messageView({
-        title: 'We could not unlock the offer',
-        body: 'Check your connection and try again.',
-        action: retry ? { label: 'Try again', run: retry } : undefined,
+        title: t('shopPage.unlockFailed'),
+        body: t('common.checkConnection'),
+        action: retry ? { label: t('common.tryAgain'), run: retry } : undefined,
       });
   }
 }

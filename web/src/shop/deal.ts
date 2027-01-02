@@ -1,5 +1,6 @@
 // Small pure helpers about an offer's state, shared by the shop screens.
 import { formatDay, fromIndiaDateInput, toIndiaDateInput } from '../format';
+import { t } from '../i18n';
 import type { ShopDealDetail, ShopProfile } from './types';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -39,14 +40,18 @@ export function shareText(
   deals: Array<Pick<ShopDealDetail, 'headline' | 'endsAt'>>,
   link: string,
 ): string {
-  const scan = `Scan the Chowk QR at the shop counter, or open ${link}`;
+  const scan = t('share.scan', { link });
   if (deals.length === 1) {
     const [deal] = deals;
-    return [`${deal.headline} at ${shop.name}, ${shop.pincode}.`, `Valid till ${formatDay(deal.endsAt)}.`, scan].join('\n');
+    return [
+      t('share.oneOffer', { offer: deal.headline, shop: shop.name, pincode: shop.pincode }),
+      t('share.validTill', { date: formatDay(deal.endsAt) }),
+      scan,
+    ].join('\n');
   }
   return [
-    `Offers at ${shop.name}, ${shop.pincode}:`,
-    ...deals.map((deal) => `• ${deal.headline} (till ${formatDay(deal.endsAt)})`),
+    t('share.offersAt', { shop: shop.name, pincode: shop.pincode }),
+    ...deals.map((deal) => t('share.line', { offer: deal.headline, date: formatDay(deal.endsAt) })),
     scan,
   ].join('\n');
 }

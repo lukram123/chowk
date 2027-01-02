@@ -2,7 +2,8 @@
 // or type the shop code printed under a counter QR.
 import { parsePincode } from './feed';
 import { normalizeShopCode } from './format';
-import { h, logoMark } from './ui';
+import { t } from './i18n';
+import { h, langToggle, logoMark } from './ui';
 
 function pincodeForm(): HTMLElement {
   const input = h('input', {
@@ -18,16 +19,16 @@ function pincodeForm(): HTMLElement {
   const form = h(
     'form',
     { class: 'form', novalidate: true },
-    h('label', { for: 'pincode' }, 'Your pincode'),
+    h('label', { for: 'pincode' }, t('home.pincodeLabel')),
     input,
     error,
-    h('button', { class: 'button accent', type: 'submit' }, 'Show offers'),
+    h('button', { class: 'button accent', type: 'submit' }, t('home.showOffers')),
   );
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const pincode = parsePincode(input.value);
     if (!pincode) {
-      error.textContent = 'Enter your 6-digit pincode.';
+      error.textContent = t('home.pincodeError');
       input.focus();
       return;
     }
@@ -49,16 +50,16 @@ function shopCodeForm(): HTMLElement {
   const form = h(
     'form',
     { class: 'form', novalidate: true },
-    h('label', { for: 'shop-code' }, 'Shop code'),
+    h('label', { for: 'shop-code' }, t('home.shopCodeLabel')),
     input,
     error,
-    h('button', { class: 'button secondary', type: 'submit' }, 'Show offer'),
+    h('button', { class: 'button secondary', type: 'submit' }, t('home.showOffer')),
   );
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const code = normalizeShopCode(input.value);
     if (!code) {
-      error.textContent = 'Type the shop code printed under the QR.';
+      error.textContent = t('home.shopCodeError');
       input.focus();
       return;
     }
@@ -68,26 +69,27 @@ function shopCodeForm(): HTMLElement {
 }
 
 export function mountHomePage(root: HTMLElement): void {
-  document.title = 'Chowk · Offers from the shops on your street';
+  document.title = t('home.docTitle');
   root.replaceChildren(
     h(
       'div',
       { class: 'screen home' },
+      h('div', { class: 'home-lang' }, langToggle()),
       h(
         'div',
         { class: 'home-brand' },
         logoMark(72, '#7CC4FF', '#0A3A8C'),
         h('p', { class: 'wordmark' }, 'Chowk'),
-        h('h1', {}, 'Offers from the shops on your street'),
+        h('h1', {}, t('home.headline')),
       ),
-      h('div', { class: 'card home-card' }, h('p', {}, 'See what shops near you are offering this week.'), pincodeForm()),
+      h('div', { class: 'card home-card' }, h('p', {}, t('home.pincodeIntro')), pincodeForm()),
       h(
         'div',
         { class: 'card' },
-        h('p', {}, 'At a shop with a Chowk QR? Scan it, or type the shop code printed under it.'),
+        h('p', {}, t('home.qrIntro')),
         shopCodeForm(),
       ),
-      h('a', { class: 'home-shop-link', href: '/shop' }, 'Own a shop? Open Chowk for shops'),
+      h('a', { class: 'home-shop-link', href: '/shop' }, t('home.ownShop')),
     ),
   );
 }

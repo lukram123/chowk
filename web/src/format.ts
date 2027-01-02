@@ -1,3 +1,5 @@
+import { locale } from './i18n';
+
 /** Shop codes are printed on the standee as "MS 2041"; store and compare them as "MS2041". */
 export function normalizeShopCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -19,11 +21,27 @@ export function formatCountdown(msLeft: number): string {
   return `${mm}:${ss}`;
 }
 
-const dayFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const formats = new Map<string, Intl.DateTimeFormat>();
 
-/** "12 Oct", in India time whatever the phone's time zone. */
+/** One formatter per locale and kind, made on first use. */
+function formatter(kind: 'day' | 'time'): Intl.DateTimeFormat {
+  const key = `${locale()}:${kind}`;
+  let f = formats.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(
+      locale(),
+      kind === 'day'
+        ? { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }
+        : { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' },
+    );
+    formats.set(key, f);
+  }
+  return f;
+}
+
+/** "12 Oct" (or "12 ಅಕ್ಟೋ" in Kannada), in India time whatever the phone's time zone. */
 export function formatDay(ms: number): string {
-  return dayFormat.format(ms);
+  return formatter('day').format(ms);
 }
 
 /** "CH 4827": the form the customer reads out and the shop types in. */
@@ -34,16 +52,9 @@ export function formatCode(code: string): string {
 const DAY = 24 * 60 * 60 * 1000;
 const INDIA_OFFSET = 5.5 * 60 * 60 * 1000;
 
-const timeFormat = new Intl.DateTimeFormat('en-IN', {
-  hour: 'numeric',
-  minute: '2-digit',
-  hour12: true,
-  timeZone: 'Asia/Kolkata',
-});
-
 /** "7:42 pm", in India time. */
 export function formatTime(ms: number): string {
-  return timeFormat.format(ms).toLowerCase();
+  return formatter('time').format(ms).toLowerCase();
 }
 
 /** "2026-10-12" for a date input, in India time. */

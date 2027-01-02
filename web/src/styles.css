@@ -12,8 +12,9 @@
   --on-brand: #ffffff;
   --on-brand-muted: #d3e3ff;
   --danger: #a3261c;
-  --display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
-  --body: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
+  /* Noto Sans Kannada draws the Kannada letters, which the Latin fonts do not have. */
+  --display: 'Bricolage Grotesque', 'Noto Sans Kannada', 'Segoe UI', system-ui, sans-serif;
+  --body: 'Instrument Sans', 'Noto Sans Kannada', 'Segoe UI', system-ui, sans-serif;
 }
 
 *,
@@ -103,6 +104,45 @@ a {
   font-size: 14px;
   font-weight: 600;
   color: var(--muted);
+}
+
+.lang-toggle {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--brand);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lang-toggle[lang='kn'] {
+  font-family: 'Noto Sans Kannada', var(--body);
+}
+
+.lang-toggle:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.home-lang {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Kannada words run longer: let headings and buttons wrap instead of overflowing. */
+:lang(kn) h1,
+:lang(kn) h2,
+:lang(kn) .button {
+  overflow-wrap: anywhere;
+}
+
+:lang(kn) body {
+  line-height: 1.6;
 }
 
 .lockup {

@@ -1,6 +1,7 @@
 // Create an offer (#offer), or edit one that is running (#offer/<id>).
 import { fromIndiaDateInput, toIndiaDateInput } from '../format';
 import { photoSrc } from '../shopLinks';
+import { t, type MessageKey } from '../i18n';
 import { h, icon, setBusy } from '../ui';
 import { failureMessage, shell, type ShopContext, type View } from './shell';
 import { dealPhase, isRunning } from './deal';
@@ -9,13 +10,13 @@ import { ShopFailed, type DealInput, type DealPatch } from './types';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const FIELD_MESSAGES: Record<string, string> = {
-  headline: 'Write the offer in 5 to 80 characters.',
-  tag: 'Keep the badge to 16 characters.',
-  startsAt: 'The start date cannot be in the past.',
-  endsAt: 'The end date must be after the start, not in the past, and within 3 months of the start.',
-  maxRedemptions: 'Enter a whole number, or leave it empty for no limit.',
-  terms: 'Use up to 6 terms, each under 100 characters.',
+const FIELD_MESSAGES: Record<string, MessageKey> = {
+  headline: 'offer.err.headline',
+  tag: 'offer.err.tag',
+  startsAt: 'offer.err.startsAt',
+  endsAt: 'offer.err.endsAt',
+  maxRedemptions: 'offer.err.max',
+  terms: 'offer.err.terms',
 };
 
 /**
@@ -34,11 +35,11 @@ function photoField(existing: string | null): { el: HTMLElement; change: () => s
       'label',
       { for: 'offer-photo-input', class: busy ? 'button secondary busy' : 'button secondary' },
       icon('camera', 20),
-      busy ? 'Preparing photo…' : src ? 'Change photo' : 'Add a photo',
+      busy ? t('photo.preparing') : src ? t('photo.change') : t('photo.add'),
     );
     let remove: HTMLElement | null = null;
     if (src) {
-      const button = h('button', { class: 'link-button', type: 'button' }, 'Remove photo');
+      const button = h('button', { class: 'link-button', type: 'button' }, t('photo.remove'));
       button.addEventListener('click', () => {
         change = null;
         render(null);
@@ -47,8 +48,8 @@ function photoField(existing: string | null): { el: HTMLElement; change: () => s
     }
     box.replaceChildren(
       src
-        ? h('img', { class: 'shop-photo', src, alt: 'Offer photo' })
-        : h('div', { class: 'shop-photo empty small' }, icon('camera', 28), h('span', {}, 'No photo')),
+        ? h('img', { class: 'shop-photo', src, alt: t('offer.photoAlt') })
+        : h('div', { class: 'shop-photo empty small' }, icon('camera', 28), h('span', {}, t('photo.none'))),
       input,
       pick,
       remove ?? '',
@@ -72,7 +73,7 @@ function photoField(existing: string | null): { el: HTMLElement; change: () => s
         change = before;
         render(before === undefined ? existing : before === null ? null : `data:image/jpeg;base64,${before}`);
         error.textContent =
-          err instanceof PhotoUnreadable ? 'That file is not a photo we can use. Pick a JPEG or PNG photo.' : 'That photo could not be used.';
+          err instanceof PhotoUnreadable ? t('photo.notUsable') : t('photo.couldNotUse');
       }
     })();
   });
@@ -90,24 +91,24 @@ export function offerView(ctx: ShopContext, dealId: string | null): View {
     return {
       el: shell(
         'home',
-        'Edit offer',
+        t('offer.editTitle'),
         ctx.dashboard.shop.name,
-        h('p', { class: 'muted' }, 'This offer has ended, so it can no longer be changed.'),
-        h('a', { class: 'button primary', href: '#offer' }, 'Create a new offer'),
-        h('a', { class: 'button secondary', href: '#home' }, 'Back to Home'),
+        h('p', { class: 'muted' }, t('offer.endedNoChange')),
+        h('a', { class: 'button primary', href: '#offer' }, t('offer.createNew')),
+        h('a', { class: 'button secondary', href: '#home' }, t('shop.backHome')),
       ),
     };
   }
 
-  const headline = h('input', { id: 'offer-headline', type: 'text', maxlength: 80, placeholder: 'Flat 30% off haircut and styling' });
+  const headline = h('input', { id: 'offer-headline', type: 'text', maxlength: 80, placeholder: t('offer.headlinePlaceholder') });
   const tag = h('input', { id: 'offer-tag', type: 'text', maxlength: 16, placeholder: '30% off' });
   const starts = h('input', { id: 'offer-starts', type: 'date' });
   const ends = h('input', { id: 'offer-ends', type: 'date' });
   const oneUse = h('input', { type: 'checkbox' });
-  const limit = h('input', { id: 'offer-limit', type: 'text', inputmode: 'numeric', placeholder: 'No limit' });
-  const terms = h('textarea', { id: 'offer-terms', rows: 3, placeholder: 'One per line' });
+  const limit = h('input', { id: 'offer-limit', type: 'text', inputmode: 'numeric', placeholder: t('offer.noLimit') });
+  const terms = h('textarea', { id: 'offer-terms', rows: 3, placeholder: t('offer.onePerLine') });
   const error = h('p', { class: 'field-error', role: 'alert' });
-  const submit = h('button', { class: 'button primary', type: 'submit' }, editing ? 'Save changes' : 'Publish offer');
+  const submit = h('button', { class: 'button primary', type: 'submit' }, editing ? t('offer.saveChanges') : t('offer.publish'));
   const photo = photoField(editing ? photoSrc(editing.photoUrl) : null);
   const fields: Record<string, HTMLElement> = { headline, tag, startsAt: starts, endsAt: ends, maxRedemptions: limit, terms };
 
@@ -127,32 +128,33 @@ export function offerView(ctx: ShopContext, dealId: string | null): View {
   }
 
   function fail(field: string): void {
-    error.textContent = FIELD_MESSAGES[field] ?? 'Check the details and try again.';
+    const key = FIELD_MESSAGES[field];
+    error.textContent = key ? t(key) : t('shop.checkDetails');
     fields[field]?.focus();
   }
 
   const form = h(
     'form',
     { class: 'form', novalidate: true },
-    h('label', { for: 'offer-headline' }, 'Offer in one line'),
+    h('label', { for: 'offer-headline' }, t('offer.headlineLabel')),
     headline,
-    h('p', { class: 'help' }, 'This is the first thing customers read.'),
-    h('label', { for: 'offer-tag' }, 'Badge (optional)'),
+    h('p', { class: 'help' }, t('offer.headlineHelp')),
+    h('label', { for: 'offer-tag' }, t('offer.tagLabel')),
     tag,
-    h('p', { class: 'help' }, 'A few words shown on the offer, like "30% off" or "Free gift".'),
-    h('p', { class: 'label' }, 'Photo (optional)'),
+    h('p', { class: 'help' }, t('offer.tagHelp')),
+    h('p', { class: 'label' }, t('offer.photoLabel')),
     photo.el,
-    h('p', { class: 'help' }, 'Shown on the offer card in the feed. A clear photo of the product or service works best.'),
+    h('p', { class: 'help' }, t('offer.photoHelp')),
     h(
       'div',
       { class: 'two-col' },
-      h('div', { class: 'form' }, h('label', { for: 'offer-starts' }, 'Starts'), starts),
-      h('div', { class: 'form' }, h('label', { for: 'offer-ends' }, 'Ends'), ends),
+      h('div', { class: 'form' }, h('label', { for: 'offer-starts' }, t('offer.starts')), starts),
+      h('div', { class: 'form' }, h('label', { for: 'offer-ends' }, t('offer.ends')), ends),
     ),
-    h('label', { class: 'check' }, oneUse, h('span', {}, 'One use per customer')),
-    h('label', { for: 'offer-limit' }, 'Stop after this many customers (optional)'),
+    h('label', { class: 'check' }, oneUse, h('span', {}, t('shopPage.oneUse'))),
+    h('label', { for: 'offer-limit' }, t('offer.limitLabel')),
     limit,
-    h('label', { for: 'offer-terms' }, 'Terms (optional)'),
+    h('label', { for: 'offer-terms' }, t('offer.termsLabel')),
     terms,
     error,
     submit,
@@ -188,7 +190,7 @@ export function offerView(ctx: ShopContext, dealId: string | null): View {
         maxRedemptions,
       };
 
-      setBusy(submit, true, 'Saving…');
+      setBusy(submit, true, t('me.saving'));
       let savedId: string;
       try {
         if (editing) {
@@ -206,7 +208,7 @@ export function offerView(ctx: ShopContext, dealId: string | null): View {
 
       const photoChange = photo.change();
       if (photoChange !== undefined) {
-        setBusy(submit, true, 'Uploading photo…');
+        setBusy(submit, true, t('offer.uploadingPhoto'));
         try {
           await ctx.backend.setDealPhoto(savedId, photoChange);
         } catch {
@@ -214,11 +216,11 @@ export function offerView(ctx: ShopContext, dealId: string | null): View {
           // two ways on: edit the saved offer to try the photo again, or go back to Home.
           submit.hidden = true;
           error.textContent = editing
-            ? 'Your changes are saved, but the photo did not upload.'
-            : 'Your offer is published, but the photo did not upload.';
-          const retry = h('button', { class: 'button primary', type: 'button' }, 'Try the photo again');
+            ? t('offer.savedNoPhoto')
+            : t('offer.publishedNoPhoto');
+          const retry = h('button', { class: 'button primary', type: 'button' }, t('offer.tryPhotoAgain'));
           retry.addEventListener('click', () => void ctx.reload(`#offer/${encodeURIComponent(savedId)}`));
-          const home = h('button', { class: 'button secondary', type: 'button' }, 'Back to Home');
+          const home = h('button', { class: 'button secondary', type: 'button' }, t('shop.backHome'));
           home.addEventListener('click', () => void ctx.reload('#home'));
           form.append(retry, home);
           return;
@@ -229,6 +231,6 @@ export function offerView(ctx: ShopContext, dealId: string | null): View {
   });
 
   return {
-    el: shell(editing ? 'home' : 'offer', editing ? 'Edit offer' : 'New offer', ctx.dashboard.shop.name, form),
+    el: shell(editing ? 'home' : 'offer', editing ? t('offer.editTitle') : t('shop.tab.newOffer'), ctx.dashboard.shop.name, form),
   };
 }

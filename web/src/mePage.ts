@@ -9,16 +9,22 @@ import { offerCard, offerHref } from './offerCard';
 import { otpForm } from './otpForm';
 import { firstName, formatMobile, markIntroSeen, reloadProfile, setProfile, toast, withHeart } from './profile';
 import { photoSrc } from './shopLinks';
-import { h, icon, lockup, messageView, setBusy } from './ui';
+import { t } from './i18n';
+import { h, icon, langToggle, lockup, messageView, setBusy } from './ui';
 
-const NAME_MESSAGE = 'Enter your name in 2 to 40 characters.';
+
 
 function feedHref(): string {
   return config.defaultPincode ? '/' : '/pincode';
 }
 
 function topbar(): HTMLElement {
-  return h('header', { class: 'topbar' }, lockup(), h('a', { class: 'topbar-note', href: feedHref() }, 'Offers'));
+  return h(
+    'header',
+    { class: 'topbar' },
+    lockup(),
+    h('div', { class: 'topbar-end' }, h('a', { class: 'topbar-note', href: feedHref() }, t('me.offersLink')), langToggle()),
+  );
 }
 
 function cleanName(raw: string): string | null {
@@ -33,18 +39,18 @@ function nameField(initial = ''): { el: HTMLElement[]; input: HTMLInputElement; 
     type: 'text',
     autocomplete: 'name',
     maxlength: 40,
-    placeholder: 'Your name',
+    placeholder: t('me.yourName'),
     'aria-describedby': 'profile-name-error',
   });
   input.value = initial;
   const error = h('p', { id: 'profile-name-error', class: 'field-error', role: 'alert' });
   return {
-    el: [h('label', { for: 'profile-name' }, 'Your name'), input, error],
+    el: [h('label', { for: 'profile-name' }, t('me.yourName')), input, error],
     input,
     error,
     read() {
       const name = cleanName(input.value);
-      error.textContent = name ? '' : NAME_MESSAGE;
+      error.textContent = name ? '' : t('me.nameRule');
       if (!name) input.focus();
       return name;
     },
@@ -55,11 +61,11 @@ async function saveWished(backend: Backend, dealId: string | null): Promise<stri
   if (!dealId) return null;
   try {
     await backend.addToWishlist(dealId);
-    return 'Saved to your wish list.';
+    return t('me.savedToList');
   } catch (err) {
-    if (err instanceof ProfileFailed && err.reason === 'deal-ended') return 'That offer has ended, so it was not saved.';
-    if (err instanceof ProfileFailed && err.reason === 'wishlist-full') return 'Your wish list is full, so that offer was not saved.';
-    return 'That offer could not be saved. Try the heart on it again.';
+    if (err instanceof ProfileFailed && err.reason === 'deal-ended') return t('me.endedNotSaved');
+    if (err instanceof ProfileFailed && err.reason === 'wishlist-full') return t('me.fullNotSaved');
+    return t('me.couldNotSave');
   }
 }
 
@@ -69,43 +75,43 @@ function guestView(backend: Backend, pendingSave: string | null, openCreate: boo
   const body = h('div', { class: 'stack' });
 
   function intro(): void {
-    const create = h('button', { class: 'button primary', type: 'button' }, 'Create your profile');
-    const signIn = h('button', { class: 'link-button center', type: 'button' }, 'Already have a profile? Sign in');
+    const create = h('button', { class: 'button primary', type: 'button' }, t('me.createYourProfile'));
+    const signIn = h('button', { class: 'link-button center', type: 'button' }, t('me.haveProfile'));
     create.addEventListener('click', () => createStep());
     signIn.addEventListener('click', () => verifyStep(null));
     body.replaceChildren(
       h(
         'ul',
         { class: 'facts' },
-        h('li', {}, icon('check'), h('span', {}, 'See and use every offer as a guest. No sign-up needed.')),
-        h('li', {}, icon('heart'), h('span', {}, 'With a profile, save offers you like to a wish list and find them later.')),
-        h('li', {}, icon('user'), h('span', {}, 'Your profile is just your name and mobile number.')),
+        h('li', {}, icon('check'), h('span', {}, t('me.benefitGuest'))),
+        h('li', {}, icon('heart'), h('span', {}, t('me.benefitWish'))),
+        h('li', {}, icon('user'), h('span', {}, t('me.benefitSimple'))),
       ),
       create,
       signIn,
-      h('a', { class: 'button secondary', href: feedHref() }, 'Continue as guest'),
+      h('a', { class: 'button secondary', href: feedHref() }, t('guest.continue')),
     );
   }
 
   function createStep(): void {
     const name = nameField();
-    const next = h('button', { class: 'button primary', type: 'submit' }, 'Continue');
-    const form = h('form', { class: 'form', novalidate: true }, ...name.el, h('p', { class: 'help' }, 'Shown only to you.'), next);
+    const next = h('button', { class: 'button primary', type: 'submit' }, t('me.continue'));
+    const form = h('form', { class: 'form', novalidate: true }, ...name.el, h('p', { class: 'help' }, t('me.shownOnlyToYou')), next);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const value = name.read();
       if (value) verifyStep(value);
     });
-    const back = h('button', { class: 'link-button center', type: 'button' }, 'Back');
+    const back = h('button', { class: 'link-button center', type: 'button' }, t('me.back'));
     back.addEventListener('click', intro);
-    body.replaceChildren(h('h2', { class: 'section-title' }, 'Create your profile'), form, back);
+    body.replaceChildren(h('h2', { class: 'section-title' }, t('me.createYourProfile')), form, back);
     name.input.focus();
   }
 
   /** Mobile number and code. With a name this creates the profile; without, it signs in. */
   function verifyStep(name: string | null): void {
     const otp = otpForm(backend, {
-      submitLabel: name ? 'Verify and create profile' : 'Verify and sign in',
+      submitLabel: name ? t('me.verifyCreate') : t('me.verifySignIn'),
       onVerified: async () => {
         markIntroSeen();
         let note: string | null = null;
@@ -113,23 +119,23 @@ function guestView(backend: Backend, pendingSave: string | null, openCreate: boo
           try {
             await backend.saveProfile(name);
           } catch {
-            note = 'You are signed in, but your name was not saved. Add it below.';
+            note = t('me.nameNotSaved');
           }
         }
-        note = (await saveWished(backend, pendingSave)) ?? note ?? (name ? `Welcome, ${name.split(' ')[0]}! Your profile is ready.` : null);
+        note = (await saveWished(backend, pendingSave)) ?? note ?? (name ? t('me.welcomeReady', { name: name.split(' ')[0] }) : null);
         otp.dispose();
         done(note);
       },
     });
-    const back = h('button', { class: 'link-button center', type: 'button' }, 'Back');
+    const back = h('button', { class: 'link-button center', type: 'button' }, t('me.back'));
     back.addEventListener('click', () => {
       otp.dispose();
       if (name) createStep();
       else intro();
     });
     body.replaceChildren(
-      h('h2', { class: 'section-title' }, name ? `Hi ${name.split(' ')[0]}, verify your mobile number` : 'Sign in with your mobile number'),
-      h('p', { class: 'muted' }, 'We send a 6-digit code by SMS. Your number is not shown to shops.'),
+      h('h2', { class: 'section-title' }, name ? t('me.hiVerify', { name: name.split(' ')[0] }) : t('me.signInWithMobile')),
+      h('p', { class: 'muted' }, t('me.smsNote')),
       otp.el,
       back,
     );
@@ -148,11 +154,11 @@ function guestView(backend: Backend, pendingSave: string | null, openCreate: boo
       h(
         'div',
         { class: 'headline' },
-        h('p', { class: 'eyebrow' }, 'Your profile'),
-        h('h1', {}, 'You are browsing as a guest'),
+        h('p', { class: 'eyebrow' }, t('me.yourProfile')),
+        h('h1', {}, t('me.browsingGuest')),
         pendingSave
-          ? h('p', { class: 'notice' }, 'Create your profile, or sign in, to save that offer to your wish list.')
-          : h('p', { class: 'lead' }, 'Create a profile to keep a wish list of offers.'),
+          ? h('p', { class: 'notice' }, t('me.toSave'))
+          : h('p', { class: 'lead' }, t('me.guestLead')),
       ),
       body,
     ),
@@ -164,11 +170,11 @@ function guestView(backend: Backend, pendingSave: string | null, openCreate: boo
 function wishMeta(item: WishItem, now: number): string {
   switch (item.state) {
     case 'ended':
-      return 'This offer has ended';
+      return t('me.stateEnded');
     case 'paused':
-      return 'Paused by the shop for now';
+      return t('me.statePaused');
     case 'soon':
-      return 'Starts soon';
+      return t('me.stateSoon');
     default:
       return endsLabel(item.endsAt, now);
   }
@@ -188,7 +194,7 @@ function wishCard(backend: Backend, item: WishItem, now: number, onRemoved: () =
 
   const remove = h(
     'button',
-    { class: 'wish-heart', type: 'button', 'aria-pressed': 'true', 'aria-label': `Remove from wish list: ${item.headline}` },
+    { class: 'wish-heart', type: 'button', 'aria-pressed': 'true', 'aria-label': t('me.removeAria', { offer: item.headline }) },
     icon('heart', 22),
   );
   remove.addEventListener('click', (event) => {
@@ -197,11 +203,11 @@ function wishCard(backend: Backend, item: WishItem, now: number, onRemoved: () =
     void (async () => {
       try {
         await backend.removeFromWishlist(item.dealId);
-        toast('Removed from your wish list');
+        toast(t('wish.toastRemoved'));
         onRemoved();
       } catch {
         remove.disabled = false;
-        toast('That did not work. Check your connection and try again.');
+        toast(t('common.didNotWork'));
       }
     })();
   });
@@ -215,30 +221,30 @@ function signedInView(backend: Backend, me: MyProfile, note: string | null, rere
   const nameBox = h('div', { class: 'stack' });
   function nameForm(): void {
     const name = nameField(me.name ?? '');
-    const save = h('button', { class: 'button primary', type: 'submit' }, 'Save name');
+    const save = h('button', { class: 'button primary', type: 'submit' }, t('me.saveName'));
     const form = h('form', { class: 'form', novalidate: true }, ...name.el, save);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const value = name.read();
       if (!value) return;
       void (async () => {
-        setBusy(save, true, 'Saving…');
+        setBusy(save, true, t('me.saving'));
         try {
           await backend.saveProfile(value);
-          rerender('Your name is saved.');
+          rerender(t('me.nameSaved'));
         } catch (err) {
           setBusy(save, false);
           name.error.textContent =
-            err instanceof ProfileFailed && err.reason === 'invalid-input' ? NAME_MESSAGE : 'That did not save. Try again.';
+            err instanceof ProfileFailed && err.reason === 'invalid-input' ? t('me.nameRule') : t('me.didNotSave');
         }
       })();
     });
     nameBox.replaceChildren(
-      h('section', { class: 'card' }, h('h2', { class: 'card-title' }, me.name ? 'Change your name' : 'Add your name'), form),
+      h('section', { class: 'card' }, h('h2', { class: 'card-title' }, me.name ? t('me.changeYourName') : t('me.addYourName')), form),
     );
   }
   if (me.name) {
-    const edit = h('button', { class: 'link-button', type: 'button' }, 'Change name');
+    const edit = h('button', { class: 'link-button', type: 'button' }, t('me.changeName'));
     edit.addEventListener('click', nameForm);
     nameBox.replaceChildren(edit);
   } else {
@@ -251,15 +257,15 @@ function signedInView(backend: Backend, me: MyProfile, note: string | null, rere
           'section',
           { class: 'card empty-wish' },
           icon('heart', 28),
-          h('p', {}, 'Nothing saved yet. Tap the heart on any offer to keep it here.'),
-          h('a', { class: 'button tint', href: feedHref() }, 'Browse offers'),
+          h('p', {}, t('me.nothingSaved')),
+          h('a', { class: 'button tint', href: feedHref() }, t('me.browse')),
         )
       : h('div', { class: 'offer-grid' }, ...me.wishlist.map((item) => wishCard(backend, item, now, () => rerender(null))));
 
-  const signOut = h('button', { class: 'link-button center', type: 'button' }, 'Sign out');
+  const signOut = h('button', { class: 'link-button center', type: 'button' }, t('me.signOut'));
   signOut.addEventListener('click', () => {
     void (async () => {
-      setBusy(signOut, true, 'Signing out…');
+      setBusy(signOut, true, t('me.signingOut'));
       await backend.signOut();
       setProfile(null);
       rerender(null);
@@ -276,8 +282,8 @@ function signedInView(backend: Backend, me: MyProfile, note: string | null, rere
       h(
         'div',
         { class: 'headline' },
-        h('p', { class: 'eyebrow' }, 'Your profile'),
-        h('h1', {}, me.name ? `Hi, ${firstName(me)}` : 'Your profile'),
+        h('p', { class: 'eyebrow' }, t('me.yourProfile')),
+        h('h1', {}, me.name ? t('me.hi', { name: firstName(me) }) : t('me.yourProfile')),
         h('p', { class: 'lead' }, formatMobile(me.mobile)),
         note ? h('p', { class: 'notice', role: 'status' }, note) : null,
       ),
@@ -285,7 +291,7 @@ function signedInView(backend: Backend, me: MyProfile, note: string | null, rere
       h(
         'section',
         { class: 'block' },
-        h('h2', { class: 'section-title' }, me.wishlist.length > 0 ? `Your wish list (${me.wishlist.length})` : 'Your wish list'),
+        h('h2', { class: 'section-title' }, me.wishlist.length > 0 ? t('me.wishCount', { count: me.wishlist.length }) : t('me.wishTitle')),
         list,
       ),
       signOut,
@@ -296,7 +302,7 @@ function signedInView(backend: Backend, me: MyProfile, note: string | null, rere
 // ---------- page ----------
 
 export function mountMePage(root: HTMLElement, backend: Backend): void {
-  document.title = 'Your profile · Chowk';
+  document.title = t('me.docTitle');
   const params = new URLSearchParams(window.location.search);
   let pendingSave = params.get('save');
   const openCreate = params.get('create') === '1';
@@ -309,7 +315,7 @@ export function mountMePage(root: HTMLElement, backend: Backend): void {
       me = await reloadProfile(backend);
     } catch {
       root.replaceChildren(
-        messageView({ title: 'Your profile did not load', body: 'Check your connection and try again.', action: { label: 'Try again', run: () => void render(null) } }),
+        messageView({ title: t('me.loadFailed'), body: t('common.checkConnection'), action: { label: t('common.tryAgain'), run: () => void render(null) } }),
       );
       return;
     }
